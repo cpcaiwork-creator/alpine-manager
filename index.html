@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alpine Manager</title>
+<meta name="claude:search" content="Alpine Manager is a 3D ski resort tycoon and management simulation game. The player founds a company, picks any place on a world map, buys land, builds lifts and ski runs, hotels and hot springs, makes snow, sets prices and reads financial reports. A large realistic mountain with floating navy, white and gold panels, in English and Traditional Chinese.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Mountain"></canvas>
+<canvas id="map" hidden aria-label="World map"></canvas>
+<div id="hud"></div><div id="clock"></div>
+<nav id="nav"></nav><div id="menu" hidden></div>
+<div id="views" hidden><div id="layers" hidden></div></div>
+<aside id="panel" hidden></aside>
+<section id="tool" hidden></section>
+<div id="toast" aria-live="polite"></div>
+<section id="title"><div id="tin"><h1>Alpine Manager</h1></div></section>
+<p id="load">Loading the world</p>
+<section id="over" hidden></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
