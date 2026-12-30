@@ -100,3 +100,5 @@ body.visiting :is(#hud,#clock,#nav,#panel,#tool,#menu),body.skiing #visit{displa
 #clock .x4{padding:0 10px;font-weight:600;white-space:nowrap}#clock .on4{display:flex;gap:6px;align-items:center;padding:0 10px}#clock .on4 .ic{width:18px;height:18px}#clock:has(.x4){align-items:center}
 .wl{display:grid;gap:8px;margin:14px 0}.pl{border-top:1px solid var(--line);padding:12px 0}.pl.on{background:var(--bg2);margin:0 -10px;padding:12px 10px;border-radius:9px}.pl p{margin:2px 0 0}.ph{display:flex;align-items:center;gap:8px}.ph b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.ph i{width:9px;height:9px;border-radius:50%;background:var(--line);flex:none}.ph i.in{background:var(--good)}.pr{display:flex;align-items:center;gap:10px;margin-top:8px}.pr div{flex:1;min-width:0}.pr small{display:block;color:var(--soft)}.pr.code{margin:0 0 12px}.pr.code b{flex:1;font-size:20px;letter-spacing:.06em}
 @media(max-width:759px){#visit{left:8px;right:8px;top:8px;max-width:none}}
+
+.lvl{white-space:nowrap;font-style:normal;font-weight:500;font-size:12px;color:var(--soft);margin-left:4px}
