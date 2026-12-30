@@ -4,7 +4,7 @@ import { CFG, CURRENCY, LEVELS } from './config.js'; import { LIFTS, BUILD } fro
 import { loadWorld, W, place as geoPlace, search } from './geo.js'; import { Terrain } from './terrain.js';
 import * as X from './sim.js'; import * as B from './build.js'; import { View } from './render.js'; import { WorldMap } from './map.js';
 import { P, NAV, svg, inspect, toolBar, slots, satOf } from './pages.js'; import { mount, hoverAt } from './chart.js'; import * as ED from './editor.js'; import * as AN from './analysis.js'; import * as EV from './events.js'; import { cell, layout } from './snow.js'; import { evName } from './control.js';
-import { L, lang, nm, esc, num, money, date, wday, clock, place } from './i18n.js'; import { dateOf, atHeight } from './weather.js'; import * as T from './text.js'; import * as SV from './save.js'; import { fetchLive } from './live.js'; import { runStats } from './net.js'; import { Ride, canRide } from './ride.js'; import { MiniMap } from './minimap.js'; import { zonePlan } from './zones.js'; import * as BR from './bring.js'; import * as ON from './online.js'; import * as WU from './worldui.js';
+import { L, lang, nm, esc, num, money, date, wday, clock, place } from './i18n.js'; import { dateOf, atHeight, worldIce } from './weather.js'; import * as T from './text.js'; import * as SV from './save.js'; import { fetchLive } from './live.js'; import { runStats } from './net.js'; import { Ride, canRide } from './ride.js'; import { MiniMap } from './minimap.js'; import { zonePlan } from './zones.js'; import * as BR from './bring.js'; import * as ON from './online.js'; import * as WU from './worldui.js';
 const $ = i => document.getElementById(i), phone = () => innerWidth < 760;
 const A = window.AM = { S: null, R: null, view: null, page: null, tool: null, sel: null, spd: 1, site: null, saves: {}, set: { lang: 'en', theme: 'auto', quality: 'medium', rating: 'auto', cur: 'USD', autoslow: true } };
 try { Object.assign(A.set, JSON.parse(localStorage.getItem('am-set') || 'null') || { lang: /^zh/i.test(navigator.language) ? 'zh' : 'en', quality: phone() ? 'low' : 'medium' }); } catch (e) { }
@@ -180,7 +180,7 @@ document.addEventListener('input', e => { if (e.target.id === 'w-cash') $('w-cas
 /** Opens a world. The first time the player gets a new company with the money its maker chose. */
 async function enterWorld(id, co) {
   const w = new ON.World(id, worldEvent); await w.enter(); A.on = w; let S = await w.load(); const p = w.players[ON.me.id];
-  if (!S) { S = X.newGame({ name: (co || p.co || L(`${p.n} Resorts`, `${p.n} 度假集團`)).slice(0, 40), mode: 'career', diff: 'normal', capital: w.info.cash, wx: 'sim' }); S.t = Math.floor(w.time() / 5) * 5; S.started = true; S.fast = 5; S.world = id; S.applied = []; }
+  if (!S) { S = X.newGame({ name: (co || p.co || L(`${p.n} Resorts`, `${p.n} 度假集團`)).slice(0, 40), mode: 'career', diff: 'normal', capital: w.info.cash, wx: 'sim' }); S.t = Math.floor(w.time() / 5) * 5; S.started = true; S.fast = 5; S.world = id; S.wx.ice = worldIce(id); S.applied = []; }
   await loadYears(); await X.load(S); inWorld(S);
 }
 /** Puts the player's company on the screen. */

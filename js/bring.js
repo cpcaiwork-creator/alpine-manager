@@ -1,5 +1,5 @@
 // Takes a single-player company into a shared world: every date in it moves to the world's calendar, and the world's rules apply from then on.
-import { dateOf, winterOf } from './weather.js';
+import { dateOf, winterOf, worldIce } from './weather.js';
 const fail = k => Object.assign(new Error(k), { k });
 /** Says why a saved game cannot come along, or nothing. */
 export function check(S) { if (!S.resorts.length) throw fail('bringEmpty'); if (S.over) throw fail('bringOver'); if (S.mode === 'sandbox') throw fail('bringSandbox'); }
@@ -17,5 +17,5 @@ export function moveTime(S, to) {
 export function bring(S, w, fast = 5) {
   check(S); moveTime(S, w.time()); const quick = o => { if (o && o.ready > 0) { o.ready = Math.ceil(o.ready / fast); if (o.total) o.total = Math.max(o.ready, Math.ceil(o.total / fast)); } }; for (const R of S.resorts) { for (const l of [R.runs, R.lifts, R.blds, R.roads]) l.forEach(quick); for (const l of R.lifts) quick(l.next); }
   // The quarter ends on another day here. Tax for the old quarter would fall due at once, so it is dropped.
-  Object.assign(S, { qProfit: 0, fast, world: w.id, applied: [], brought: true, started: true, diff: 'normal', wx: { mode: 'sim', temp: 0, snow: 1 } }); delete S.slot; return S;
+  Object.assign(S, { qProfit: 0, fast, world: w.id, applied: [], brought: true, started: true, diff: 'normal', wx: { mode: 'sim', temp: 0, snow: 1, ice: worldIce(w.id) } }); delete S.slot; return S;
 }

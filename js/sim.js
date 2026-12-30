@@ -4,7 +4,7 @@ import { clamp, lerp, smooth, sum, Rng, hash, nearLine, km } from './util.js';
 import { CFG, LEVELS, PROFILES, PRICES, ROLES, CATS } from './config.js'; import { prepZones, zoneStatus, zoneKm } from './zones.js';
 import { LIFTS, BUILD, GEAR, TECH, CAMPAIGN, EVENTS, PARTNER } from './catalog.js';
 import { Terrain } from './terrain.js';
-import { hour as wxHour, newWeather, atHeight, dateOf, forecast, winterOf, winterType } from './weather.js';
+import { hour as wxHour, newWeather, atHeight, dateOf, forecast, winterOf, winterType, ICE0, worldIce } from './weather.js';
 import * as SN from './snow.js';
 import * as EV from './events.js';
 import { buildNet, runStats, nearRun, flood, canRideDown } from './net.js';
@@ -14,8 +14,8 @@ const NP = PROFILES.length, zero = () => new Array(NP).fill(0), DT = CFG.tickMin
 /* ---------- new game ---------- */
 export function newGame(o) {
   const cash = o.capital || CFG.capital[o.mode === 'sandbox' ? 'sandbox' : o.diff];
-  const S = { v: 2, seed: o.seed || (Date.now() % 1e9), t: 0, mode: o.mode, diff: o.diff, company: { name: o.name, color: '#C5A46D', cur: o.cur || 'USD' }, cash: 0, loan: 0, brand: 12, nid: 1, tech: {}, research: null, campaigns: [], partners: {}, resorts: [], books: [], months: [], tx: [], totals: {}, today: {}, qProfit: 0, carry: 0, broke: 0, over: false, wx: { mode: o.wx || 'sim', temp: 0, snow: 1 }, rating: 'auto', pass: { on: false, price: 980, sold: 0 }, news: [], started: false, ev: [], evlog: [] };
-  S.rng = hash('sim', S.seed); if (o.mode === 'sandbox') for (const k in TECH) S.tech[k] = 1; post(S, null, 'capital', cash, 'start'); return S;
+  const S = { v: 2, seed: o.seed || (Date.now() % 1e9), t: 0, mode: o.mode, diff: o.diff, company: { name: o.name, color: '#C5A46D', cur: o.cur || 'USD' }, cash: 0, loan: 0, brand: 12, nid: 1, tech: {}, research: null, campaigns: [], partners: {}, resorts: [], books: [], months: [], tx: [], totals: {}, today: {}, qProfit: 0, carry: 0, broke: 0, over: false, wx: { mode: o.wx || 'sim', temp: 0, snow: 1, ice: { t0: ICE0, seed: 0 } }, rating: 'auto', pass: { on: false, price: 980, sold: 0 }, news: [], started: false, ev: [], evlog: [] };
+  S.rng = hash('sim', S.seed); S.wx.ice.seed = S.seed; if (o.mode === 'sandbox') for (const k in TECH) S.tech[k] = 1; post(S, null, 'capital', cash, 'start'); return S;
 }
 /* ---------- the ledger: the only place where cash changes ---------- */
 export function post(S, R, cat, amt, note, ref) {
@@ -43,7 +43,7 @@ export function newResort(S, geo, name, parcels, T) {
   const w = Math.max(.35, .35 + geo.rich * .75); for (const k in PRICES) R.price[k] = Math.max(2, Math.round(PRICES[k][0] * w)); for (const r in ROLES) R.staff[r] = 0;
   R.geo.dry = clamp(1 - geo.water * 1.6, 0, 1); R._t = T; wxHour(R.wx, geo, S.t, S.wx.mode, S.wx); SN.spinup(S, R); S.resorts.push(R); hydrate(S, R); return R;
 }
-export async function load(S) { for (const R of S.resorts) { R._t = await Terrain.make(R.geo.lat, R.geo.lon, R.geo.site); for (const e of R.edits) R._t.edit(e, true); if (R.snow) SN.unpack(R, R.snow); else SN.spinup(S, R); delete R.snow; hydrate(S, R); } return S; }
+export async function load(S) { if (S.world) S.wx.ice = worldIce(S.world); else if (!S.wx.ice) S.wx.ice = { t0: Math.max(ICE0, S.t), seed: S.seed }; for (const R of S.resorts) { R._t = await Terrain.make(R.geo.lat, R.geo.lon, R.geo.site); for (const e of R.edits) R._t.edit(e, true); if (R.snow) SN.unpack(R, R.snow); else SN.spinup(S, R); delete R.snow; hydrate(S, R); } return S; }
 export function dump(S) { for (const R of S.resorts) R.snow = SN.pack(R._g); try { return JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : typeof v === 'number' && !Number.isInteger(v) ? +v.toPrecision(12) : v); } finally { for (const R of S.resorts) delete R.snow; } }
 export function hydrate(S, R) { R._S = S; SN.layout(R); let st = 0; for (const v of R._g.sl) if (v > 25) st++; R._steepland = st > R._g.sl.length * .06; for (const r of R.runs) prep(R, r); if (!R.F) R.F = freshFlow(); R.F.dq = R.F.dq || {}; R.F.dn = R.F.dn || {}; mendSwap(S, R); EV.combine(S, R); relink(R); refresh(S, R); fcast(S, R); }
 /** Work out everything that depends on the present state, so a loaded game carries on exactly where it stopped. */
@@ -232,7 +232,7 @@ function hourly(S, R, h) {
   for (const l of R.lifts) if (l.down > 0) { l.down = Math.max(0, l.down - Math.max(.25, staffEff(R, 'tech'))); if (!l.down) R.log.push([S.t, 'fixed', l.name]); }
   if (R.gear.groomer && (h < R.hours.open || h >= Math.max(R.hours.close, R.nightOn ? R.hours.night : 0)) && season(S, R) && staffEff(R, 'groom') > .3) for (const r of R.runs) if (r.ready <= 0 && !r.closed && r.groom > 0) SN.push(r.seg, r._sg);
   status(S, R, h); R._skiable = R.runs.some(r => r.ready <= 0 && (r._e || []).some(e => !e.stop));
-  for (const l of R.lifts) { if (!l.stop) { const w = CFG.wear[S.mode]; l.cond = Math.max(5, l.cond - .02 * w * (1.6 - .6 * Math.min(1, R.maint))); l.st.h++; const pr = (1 - LIFTS[l.k].rel) * .05 * (1 + (100 - l.cond) / 18) * w * (S.tech.predict ? .55 : 1); if (!S.noEvents && rnd(S) < pr) { l.down = 1 + Math.floor(rnd(S) * 5 + (100 - l.cond) / 14); l.stop = l._hold = 'broken'; for (const q of l._s || []) q.stop = 'broken'; post(S, R, 'maint', -l.cost * .0022, 'repair', l.name); R.log.push([S.t, 'broke', l.name]); } } else if (l.stop === 'wind') R.day.wind++; }
+  for (const l of R.lifts) { if (!l.stop) { const w = CFG.wear[S.mode]; l.cond = Math.max(5, l.cond - .02 * w * (1.6 - .6 * Math.min(1, R.maint))); l.st.h++; const pr = (1 - LIFTS[l.k].rel) * .05 * (1 + (100 - l.cond) / 18) * w * (S.tech.predict ? .55 : 1) * (R._fx.wearing || 1); if (!S.noEvents && rnd(S) < pr) { l.down = 1 + Math.floor(rnd(S) * 5 + (100 - l.cond) / 14); l.stop = l._hold = 'broken'; for (const q of l._s || []) q.stop = 'broken'; post(S, R, 'maint', -l.cost * .0022, 'repair', l.name); R.log.push([S.t, 'broke', l.name]); } } else if (l.stop === 'wind') R.day.wind++; }
   if (R.log.length > 60) R.log.splice(0, R.log.length - 60); values(S, R); power(S, R); if (h === 6) { demandToday(S, R); fcast(S, R); if (R.gm) manager(S, R); } else if (R._f && S.t % 360 === 0) fcast(S, R);
 }
 const rnd = S => { const r = new Rng(S.rng), v = r.next(); S.rng = r.s; return v; };
@@ -336,7 +336,7 @@ function daily(S) {
   if (S.cash < 0 && S.mode !== 'sandbox') { S.broke++; if (S.broke >= CFG.bankruptDays) S.over = true; } else S.broke = 0; if (S.news.length > 40) S.news.splice(0, S.news.length - 40);
 }
 /** One line per winter, so seasons can be compared. */
-function record(S, R, d) { const y = winterOf(R.geo, S.t - 720); let Y = R.years[R.years.length - 1]; if (!Y || Y.y !== y) { if (Y) Y.tags = winterType(R.geo, R.wx.seed, Y.y).tags; Y = { y, label: d.getUTCFullYear(), open: 0, first: null, last: null, snow: 0, max: 0, vis: 0, rev: 0, net: 0, ev: 0, dep: [] }; R.years.push(Y); if (R.years.length > 12) R.years.shift(); } const h = R.hist[R.hist.length - 1], fresh = R.cx && R.cx.day.length ? R.cx.day[R.cx.day.length - 1][0] : 0; if (R._skiable) { Y.open++; Y.first = Y.first ?? S.t - 1440; Y.last = S.t - 1440; } Y.snow = +(Y.snow + fresh).toFixed(1); Y.max = Math.max(Y.max, h.snow); Y.vis += h.vis; Y.rev += h.rev; Y.net += h.rev - h.cost; const k = Math.floor(((S.t / 1440 - (R.geo.lat >= 0 ? 274 : 91)) % 365 + 365) % 365 / 7); if (k < 52) Y.dep[k] = h.snow; for (let i = 0; i < Y.dep.length; i++) if (Y.dep[i] === undefined) Y.dep[i] = null; }
+function record(S, R, d) { const y = winterOf(R.geo, S.t - 720); let Y = R.years[R.years.length - 1]; if (!Y || Y.y !== y) { if (Y) Y.tags = winterType(R.geo, R.wx.seed, Y.y, S.wx.ice).tags; Y = { y, label: d.getUTCFullYear(), open: 0, first: null, last: null, snow: 0, max: 0, vis: 0, rev: 0, net: 0, ev: 0, dep: [] }; R.years.push(Y); if (R.years.length > 12) R.years.shift(); } const h = R.hist[R.hist.length - 1], fresh = R.cx && R.cx.day.length ? R.cx.day[R.cx.day.length - 1][0] : 0; if (R._skiable) { Y.open++; Y.first = Y.first ?? S.t - 1440; Y.last = S.t - 1440; } Y.snow = +(Y.snow + fresh).toFixed(1); Y.max = Math.max(Y.max, h.snow); Y.vis += h.vis; Y.rev += h.rev; Y.net += h.rev - h.cost; const k = Math.floor(((S.t / 1440 - (R.geo.lat >= 0 ? 274 : 91)) % 365 + 365) % 365 / 7); if (k < 52) Y.dep[k] = h.snow; for (let i = 0; i < Y.dep.length; i++) if (Y.dep[i] === undefined) Y.dep[i] = null; }
 const dp = (x, v) => { const q = Math.min(v, Math.max(0, x.cost - (x.dep || 0))); x.dep = (x.dep || 0) + q; return q; };
 /** Problems the player should know about: [severity, key, ...args]. */
 export function alerts(S, R) {
