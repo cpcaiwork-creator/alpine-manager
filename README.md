@@ -9,7 +9,7 @@ Every player starts with a new company. Games are saved only in the player's own
 - `js/terrain.js` ground. `js/build.js` plans, checks and costs. `js/net.js` the network of runs and lifts. `js/editor.js` run drawing, switched off on request on 28 Dec 2026; autoRuns in build.js lays out runs instead. `js/analysis.js` map layers. `js/control.js` control center.
 - Connector trails: `linkPlan` in build.js (kind `link`, two taps, the game finds the way).
 - `js/zones.js` countryside: areas of natural snow. The player draws a rough circle (saved as pts) and `fit` finds the exact outline beside slopes, roads, buildings and land, again after every change. Also their closures, worth and cost. `js/minimap.js` the little map while skiing. `js/ride.js` skiing yourself (WASD, lifts, camera, falls); the resort clock stands still meanwhile, it never changes the resort, and runs or lifts closed for safety cannot be used.
-- `js/render.js` + `js/models.js` 3D. `js/pages.js` + `js/main.js` panels and input. `js/map.js` world map. `js/save.js` saving. `js/live.js` recorded weather.
+- `js/render.js` + `js/models.js` 3D. `js/rope.js` fits lift cables and towers to the ground, so nothing hangs into it. `js/pages.js` + `js/main.js` panels and input. `js/map.js` world map. `js/save.js` saving. `js/live.js` recorded weather.
 - `data/` relief, climate normals, places, terrain of the featured mountains, one recorded year for 31 of them.
 
 - Shared worlds (outside Claude only): `js/online.js` clock, players and saving, `js/worldui.js` screens, `js/bring.js` moves a single-player company into a world, `js/firebase-config.js` the Firebase project, `online/rules.json` database rules, `vendor/firebase.js` the bundled SDK.
