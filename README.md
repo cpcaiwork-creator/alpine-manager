@@ -12,7 +12,7 @@ Every player starts with a new company. Games are saved only in the player's own
 - `js/render.js` + `js/models.js` 3D. `js/pages.js` + `js/main.js` panels and input. `js/map.js` world map. `js/save.js` saving. `js/live.js` recorded weather.
 - `data/` relief, climate normals, places, terrain of the featured mountains, one recorded year for 31 of them.
 
-- Shared worlds (outside Claude only): `js/online.js` clock, players and saving, `js/worldui.js` screens, `js/firebase-config.js` the Firebase project, `online/rules.json` database rules, `vendor/firebase.js` the bundled SDK.
+- Shared worlds (outside Claude only): `js/online.js` clock, players and saving, `js/worldui.js` screens, `js/bring.js` moves a single-player company into a world, `js/firebase-config.js` the Firebase project, `online/rules.json` database rules, `vendor/firebase.js` the bundled SDK.
 
 ## Units
 Metres, °C, m/s, mm of water, kWh, US dollars. A site is 5.12 km across: 257 x 257 heights, 64 x 64 snow cells, 8 x 8 land parcels.

@@ -12,7 +12,7 @@ const dev = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 export const now = () => Date.now() + off; const r = p => p ? F.ref(db, p) : F.ref(db);
 /** Loads the online part only when somebody asks for it. */
 export async function open(changed) {
-  if (F) return; F = await import('../vendor/firebase.js'); const app = F.initializeApp(config || { projectId: 'demo-alpine', apiKey: 'demo', databaseURL: 'http://127.0.0.1:9000?ns=demo-alpine' });
+  if (F) return; F = await import('../vendor/firebase.js'); const app = F.initializeApp(!test && config || { projectId: 'demo-alpine', apiKey: 'demo', databaseURL: 'http://127.0.0.1:9000?ns=demo-alpine' });
   if (test) { const [u, n] = test.split(':'); db = F.getDatabase(app); F.connectDatabaseEmulator(db, '127.0.0.1', 9000, { mockUserToken: { sub: u, user_id: u } }); me.id = u; me.name = n || u; } else { db = F.getDatabase(app); auth = F.getAuth(app); authWait = new Promise(ok => F.onAuthStateChanged(auth, u => { me.id = u ? u.uid : null; me.name = u ? (u.displayName || '').split(' ')[0] : ''; ok(); changed(); })); await authWait; }
   F.onValue(r('.info/serverTimeOffset'), s => { off = s.val() || 0; });
 }
@@ -60,7 +60,9 @@ export class World {
     } catch (e) { console.error('save', e); return false; }
   }
   view(S, q) { const all = { ...S, cash: 1e9, loan: 0, books: [], months: [], tx: [], totals: {}, today: {}, news: [], campaigns: [], research: null, applied: [], evlog: [], resorts: [q] }, h = q.hist, v = q.reviews, l = q.log; q.hist = h.slice(-3); q.reviews = []; q.log = []; try { return dump(all); } finally { q.hist = h; q.reviews = v; q.log = l; } }
-  async claim(g, name) { const k = claimKey(g); for (const [id, q] of Object.entries(this.resorts)) if (id === k || km(q, g) < 7.3) return null; const t = await F.runTransaction(this.p(`resorts/${k}`), q => q ? undefined : { u: me.id, name: name.slice(0, 40), lat: g.lat, lon: g.lon }, { applyLocally: false }); return t.committed ? k : null; }
+  near(k, q, g) { return k === claimKey(g) || km(q, g) < 7.3; }
+  /** own: the player's own mountains may be close to each other. */
+  async claim(g, name, own) { const k = claimKey(g); for (const [id, q] of Object.entries(this.resorts)) if (this.near(id, q, g) && !(own && q.u === me.id && id !== k)) return null; const t = await F.runTransaction(this.p(`resorts/${k}`), q => q ? undefined : { u: me.id, name: name.slice(0, 40), lat: g.lat, lon: g.lon }, { applyLocally: false }); return t.committed ? k : null; }
   taken(g) { return Object.entries(this.resorts).find(([id, q]) => id === claimKey(g) || km(q, g) < 7.3); }
   async visit(k) { const s = (await F.get(this.p(`views/${k}`))).val(); if (!s) throw fail('empty'); return JSON.parse(await unzip(s)); }
   async pay(u, v, name) { await F.set(F.push(this.p(`inbox/${u}`)), { from: me.id, k: 'ticket', v, r: name.slice(0, 40), at: F.serverTimestamp() }); }
