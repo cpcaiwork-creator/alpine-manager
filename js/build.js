@@ -7,7 +7,7 @@ const H = CFG.site / 2, PS = CFG.site / CFG.parcels;
 export const parcelAt = (x, z) => Math.abs(x) >= H || Math.abs(z) >= H ? -1 : Math.floor((z + H) / PS) * CFG.parcels + Math.floor((x + H) / PS);
 export const owns = (R, x, z) => { const p = parcelAt(x, z); return p >= 0 && R.parcels[p] > 0; };
 export const costK = (S, R) => R.geo.costK * CFG.cost[S.diff];
-const days = (S, d) => S.mode === 'sandbox' ? 0 : Math.max(1, Math.round(d * CFG.buildTime[S.mode]));
+const days = (S, d0) => { const d = d0 / (S.fast || 1); return S.mode === 'sandbox' ? 0 : Math.max(1, Math.round(d * CFG.buildTime[S.mode])); };
 const r3 = v => Math.round(v / 1000) * 1000;
 const err = (e, ...a) => [e, ...a];
 export function liftPlan(S, R, k, a, b, ignore) {

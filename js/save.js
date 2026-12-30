@@ -13,8 +13,8 @@ const cloud = { db: null, id: null, last: 0, sent: 0, newer: null };
 /** This device, so that a phone left open cannot replace what a laptop saved later. */
 const dev = (() => { try { return localStorage.getItem('am-dev') || (localStorage.setItem('am-dev', Math.random().toString(36).slice(2, 10)), localStorage.getItem('am-dev')); } catch (e) { return Math.random().toString(36).slice(2, 10); } })();
 export const onNewer = f => { cloud.newer = f; };
-async function zip(s) { const b = await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); let o = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 8192) o += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(o); }
-async function unzip(s) { const b = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+export async function zip(s) { const b = await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); let o = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 8192) o += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(o); }
+export async function unzip(s) { const b = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
 let kept = false; /** Asks the browser not to clear the saves when the phone runs low on space. */
 const keepSafe = () => { if (kept) return; kept = true; try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); } catch (e) { } };
 export async function save(slot, S, toCloud = slot !== 'auto') { keepSafe(); const rec = { meta: meta(S), json: dump(S) }; mem[slot] = rec; let ok = true; try { await run('readwrite', s => s.put(rec, slot)); } catch (e) { ok = false; } if (toCloud) ok = await push(slot, rec) || ok; return ok; }

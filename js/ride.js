@@ -39,7 +39,7 @@ export class Ride {
   leave() { this.lift = null; this.f = null; this.v.rideL = null; }
   skip() { if (!this.lift) return; const l = this.lift; this.leave(); this.offTop(l); }
   step(dt, k) {
-    this.t += dt; if (this.lift) { this.sit(dt, k); return; } const n = Math.max(1, Math.ceil(dt / .02)); for (let i = 0; i < n; i++) this.move(dt / n, k); this.where();
+    this.t += dt; if (this.lift && this.v.LF && !this.v.LF.includes(this.f)) { const f = this.v.LF.find(q => q.l === this.lift); if (f) { f.p = this.f.p; f.v = this.f.v; this.f = f; } else this.leave(); } if (this.lift) { this.sit(dt, k); return; } const n = Math.max(1, Math.ceil(dt / .02)); for (let i = 0; i < n; i++) this.move(dt / n, k); this.where();
     const h = this.run ? runHold(this.run) : this.zone && DANGER.includes(this.zone._hold) ? this.zone._hold : ''; if (h) { const r = this.best(), l = this.R.lifts.find(canRide); this.msg = h; if (r) this.startRun(r); else if (l) this.place(l.ax, l.az, 0); else this.stopped = true; }
     this.near = null; for (const l of this.R.lifts) if (canRide(l) && Math.hypot(l.ax - this.x, l.az - this.z) < 45) { this.near = l; break; }
     this.trail(); this.draw(dt, k);

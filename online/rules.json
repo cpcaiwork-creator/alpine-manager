@@ -1,0 +1,44 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": { "$u": { ".read": "auth != null && auth.uid === $u", ".write": "auth != null && auth.uid === $u",
+      "worlds": { "$w": { ".validate": "newData.isString() && newData.val().length <= 40" } }, "$other": { ".validate": false } } },
+    "saves": { "$u": { "$w": { ".read": "auth != null && auth.uid === $u",
+      ".write": "auth != null && auth.uid === $u && newData.parent().parent().parent().child('worlds/' + $w + '/players/' + $u).exists()",
+      ".validate": "newData.hasChildren(['at', 't', 'z', 'dev']) && newData.child('dev').val() === newData.parent().parent().parent().child('worlds/' + $w + '/players/' + $u + '/dev').val()",
+      "at": { ".validate": "newData.isNumber()" }, "t": { ".validate": "newData.isNumber()" }, "dev": { ".validate": "newData.isString()" }, "z": { ".validate": "newData.isString() && newData.val().length < 6000000" }, "$other": { ".validate": false } } } },
+    "worlds": { "$w": {
+      ".read": "auth != null && data.child('players/' + auth.uid).exists()",
+      "info": { ".read": "auth != null", ".write": "auth != null && !data.exists() && newData.child('owner').val() === auth.uid && $w.matches(/^[A-Z2-9]{10}$/)",
+        ".validate": "newData.hasChildren(['name', 'cash', 'owner', 'at', 'v'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" }, "cash": { ".validate": "newData.isNumber() && newData.val() >= 40000000 && newData.val() <= 90000000" },
+        "owner": { ".validate": "newData.isString()" }, "at": { ".validate": "newData.val() === now" }, "v": { ".validate": "newData.isNumber()" }, "$other": { ".validate": false } },
+      "slots": { ".read": "auth != null", "$i": {
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid && $i.matches(/^([0-9]|10)$/) && !data.parent().parent().child('players/' + auth.uid).exists() && newData.parent().parent().child('info').exists() && newData.parent().parent().child('players/' + auth.uid + '/slot').val() === $i" } },
+      "players": { "$u": {
+        ".write": "auth != null && auth.uid === $u && newData.exists() && newData.parent().parent().child('slots/' + newData.child('slot').val()).val() === auth.uid",
+        ".validate": "newData.hasChildren(['n', 'slot', 'dev'])",
+        "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24" }, "slot": { ".validate": "newData.isString() && (!data.exists() || data.val() === newData.val())" }, "dev": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "co": { ".validate": "newData.isString() && newData.val().length <= 40" }, "col": { ".validate": "newData.isString() && newData.val().matches(/^#[0-9A-Fa-f]{6}$/)" },
+        "val": { ".validate": "newData.isNumber()" }, "vis": { ".validate": "newData.isNumber()" }, "sat": { ".validate": "newData.isNumber()" }, "t": { ".validate": "newData.isNumber()" }, "at": { ".validate": "newData.isNumber()" }, "$other": { ".validate": false } } },
+      "clock": { ".write": "auth != null && data.parent().child('players/' + auth.uid).exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['t', 'at']) && newData.child('at').val() === now && ((!data.exists() && newData.child('t').val() === 393600) || (data.exists() && newData.child('t').val() >= data.child('t').val() && newData.child('t').val() <= data.child('t').val() + (now - data.child('at').val()) * 0.024 + 1 && newData.child('t').val() <= data.child('t').val() + 601))",
+        "t": { ".validate": "newData.isNumber()" }, "at": { ".validate": "newData.isNumber()" }, "$other": { ".validate": false } },
+      "online": { "$u": { ".write": "auth != null && auth.uid === $u && data.parent().parent().child('players/' + $u).exists()", "$c": { ".validate": "newData.val() === true" } } },
+      "resorts": { "$r": {
+        ".write": "auth != null && data.parent().parent().child('players/' + auth.uid).exists() && ((!data.exists() && newData.child('u').val() === auth.uid) || (data.child('u').val() === auth.uid && (!newData.exists() || newData.child('u').val() === auth.uid)))",
+        ".validate": "newData.hasChildren(['u', 'name', 'lat', 'lon'])",
+        "u": { ".validate": "newData.isString()" }, "name": { ".validate": "newData.isString() && newData.val().length <= 40" }, "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" }, "lon": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "place": { ".validate": "newData.isString() && newData.val().length <= 80" }, "price": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000" }, "vis": { ".validate": "newData.isNumber()" }, "rep": { ".validate": "newData.isNumber()" }, "lifts": { ".validate": "newData.isNumber()" }, "runs": { ".validate": "newData.isNumber()" }, "$other": { ".validate": false } } },
+      "views": { "$r": {
+        ".write": "auth != null && (newData.exists() ? newData.parent().parent().child('resorts/' + $r + '/u').val() === auth.uid : data.parent().parent().child('resorts/' + $r + '/u').val() === auth.uid)",
+        ".validate": "newData.isString() && newData.val().length < 4000000" } },
+      "inbox": { "$u": { "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.child('from').val() === auth.uid && auth.uid !== $u && data.parent().parent().parent().child('players/' + auth.uid).exists() && data.parent().parent().parent().child('players/' + $u).exists()) || (auth.uid === $u && data.exists() && !newData.exists()))",
+        ".validate": "newData.hasChildren(['from', 'k', 'v', 'at']) && newData.child('at').val() === now",
+        "from": { ".validate": "newData.isString()" }, "k": { ".validate": "newData.val() === 'ticket'" }, "v": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 5000" }, "r": { ".validate": "newData.isString() && newData.val().length <= 60" }, "at": { ".validate": "newData.isNumber()" }, "$other": { ".validate": false } } } },
+      "$other": { ".validate": false }
+    } }
+  }
+}

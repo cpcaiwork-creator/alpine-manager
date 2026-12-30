@@ -12,6 +12,8 @@ Every player starts with a new company. Games are saved only in the player's own
 - `js/render.js` + `js/models.js` 3D. `js/pages.js` + `js/main.js` panels and input. `js/map.js` world map. `js/save.js` saving. `js/live.js` recorded weather.
 - `data/` relief, climate normals, places, terrain of the featured mountains, one recorded year for 31 of them.
 
+- Shared worlds (outside Claude only): `js/online.js` clock, players and saving, `js/worldui.js` screens, `js/firebase-config.js` the Firebase project (empty = the button is hidden), `online/rules.json` database rules, `vendor/firebase.js` the bundled SDK.
+
 ## Units
 Metres, °C, m/s, mm of water, kWh, US dollars. A site is 5.12 km across: 257 x 257 heights, 64 x 64 snow cells, 8 x 8 land parcels.
 
@@ -30,4 +32,4 @@ Real: mountain heights, climate averages 1990-2019, place names, recorded weathe
 - Everything runs on the main thread. Not built with React, TypeScript or a database server.
 
 ## Data and credits
-Terrain from AWS Terrain Tiles (Mapzen, SRTM, ETOPO1 and national surveys). Climate and recorded weather from ERA5 (Copernicus/ECMWF) through WeatherBench 2. Live weather from Open-Meteo. Cities and borders from Natural Earth, airports from OurAirports. 3D by three.js (MIT, `vendor/three-LICENSE.txt`).
+Terrain from AWS Terrain Tiles (Mapzen, SRTM, ETOPO1 and national surveys). Climate and recorded weather from ERA5 (Copernicus/ECMWF) through WeatherBench 2. Live weather from Open-Meteo. Cities and borders from Natural Earth, airports from OurAirports. 3D by three.js (MIT, `vendor/three-LICENSE.txt`). Shared worlds use the Firebase JavaScript SDK by Google (Apache-2.0, `vendor/firebase-LICENSE.txt`).
