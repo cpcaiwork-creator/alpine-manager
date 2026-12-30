@@ -118,7 +118,7 @@ export const TECH = {
 };
 /** What a level costs and how long it takes; how strong a research is now (0 = not done). */
 export const techLevel = (S, k) => Number(S.tech[k] || 0), techMax = k => TECH[k].lv ? TECH[k].lv.length : 1;
-export const techCost = (k, n) => TECH[k].cost * [1, 2.2, 4.5][n - 1], techDays = (k, n) => Math.round(TECH[k].days * [1, 1.5, 2][n - 1]);
+export const techCost = (k, n) => TECH[k].cost * [1, 2.2, 4.5][n - 1], techDays = (k, n) => Math.round(TECH[k].days / 3 * [1, 1.25, 1.5][n - 1]);
 export const techFx = (k, n) => TECH[k].lv ? TECH[k].say(TECH[k].lv[n - 1]) : TECH[k].fx;
 export const techOn = (S, k) => { const n = techLevel(S, k); return n ? TECH[k].lv[Math.min(n, TECH[k].lv.length) - 1] : 0; };
 export const CAMPAIGN = { // cost per day, reach by market
