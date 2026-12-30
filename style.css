@@ -102,3 +102,4 @@ body.visiting :is(#hud,#clock,#nav,#panel,#tool,#menu),body.skiing #visit{displa
 @media(max-width:759px){#visit{left:8px;right:8px;top:8px;max-width:none}}
 
 .lvl{white-space:nowrap;font-style:normal;font-weight:500;font-size:12px;color:var(--soft);margin-left:4px}
+#tin .ver,.ver{margin:14px 0 0;text-align:center;font-size:13px;color:var(--soft)}
