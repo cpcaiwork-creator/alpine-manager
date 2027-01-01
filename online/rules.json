@@ -38,6 +38,7 @@
         ".write": "auth != null && ((!data.exists() && newData.child('from').val() === auth.uid && auth.uid !== $u && data.parent().parent().parent().child('players/' + auth.uid).exists() && data.parent().parent().parent().child('players/' + $u).exists()) || (auth.uid === $u && data.exists() && !newData.exists()))",
         ".validate": "newData.hasChildren(['from', 'k', 'v', 'at']) && newData.child('at').val() === now",
         "from": { ".validate": "newData.isString()" }, "k": { ".validate": "newData.val() === 'ticket'" }, "v": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 5000" }, "r": { ".validate": "newData.isString() && newData.val().length <= 60" }, "at": { ".validate": "newData.isNumber()" }, "$other": { ".validate": false } } } },
+      "market": { "$u": { ".write": "auth != null && auth.uid === $u && data.parent().parent().child('players/' + $u).exists()", ".validate": "newData.isString() && newData.val().length < 200000" } },
       "$other": { ".validate": false }
     } }
   }

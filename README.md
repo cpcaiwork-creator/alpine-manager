@@ -33,3 +33,7 @@ Real: mountain heights, climate averages 1990-2019, place names, recorded weathe
 
 ## Data and credits
 Terrain from AWS Terrain Tiles (Mapzen, SRTM, ETOPO1 and national surveys). Climate and recorded weather from ERA5 (Copernicus/ECMWF) through WeatherBench 2. Live weather from Open-Meteo. Cities and borders from Natural Earth, airports from OurAirports. 3D by three.js (MIT, `vendor/three-LICENSE.txt`). Shared worlds use the Firebase JavaScript SDK by Google (Apache-2.0, `vendor/firebase-LICENSE.txt`).
+
+## Stock market
+
+`js/makers.js` holds the eight equipment makers as companies. Their history is a pure function of the world's seed, the date and the recorded equipment orders, so saves keep only the orders (`S.ex.o`). `js/exchange.js` handles orders, trades, dividends and the player's own listing; `js/exchange-ui.js` draws the pages. In a shared world every player sends orders, holdings and listing to `worlds/$w/market/$u` (needs the rules in `online/rules.json`). Everything is invented and simulated. Checks: `node tests/exchange.mjs`.

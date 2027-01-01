@@ -1,7 +1,7 @@
 // Balance numbers. Everything that tunes the game is here or in catalog.js.
 // Units: metres, kilograms, °C, m/s, mm of water, kWh, and US dollars as the internal currency.
 // Shown on the start screen and in Settings. Raise the number and the date with every update.
-export const VERSION = 'v42', VERSION_DATE = '2027-01-01';
+export const VERSION = 'v43', VERSION_DATE = '2027-01-01';
 export const CFG = {
   tickMin: 5,                 // one engine step is five game minutes
   site: 5120, grid: 257, cell: 20, parcels: 8,
@@ -61,5 +61,5 @@ export const CATS = { // ledger accounts: [English, Chinese, type]  R revenue, X
   tickets: ['Day and half-day passes', '日票與半日票', 'R'], night: ['Night passes', '夜滑票', 'R'], multi: ['Multi-day passes', '多日票', 'R'], season: ['Season passes', '季票', 'R'], premium: ['Priority lane', '優先通道', 'R'], hotel: ['Hotels', '住宿', 'R'], onsen: ['Hot springs and spa', '溫泉與水療', 'R'], food: ['Restaurants', '餐飲', 'R'], rent: ['Equipment rental', '裝備租借', 'R'], lesson: ['Lessons', '課程', 'R'], parking: ['Parking', '停車', 'R'], retail: ['Retail', '零售', 'R'], summer: ['Summer tourism', '夏季旅遊', 'R'], events: ['Events and sponsors', '賽事與贊助', 'R'], other: ['Partnerships', '合作收入', 'R'], fun: ['Winter activities', '冬季活動', 'R'], friends: ['Lift tickets from friends', '好友纜車票收入', 'R'],
   wages: ['Salaries', '薪資', 'X'], power: ['Electricity', '電力', 'X'], water: ['Water', '用水', 'X'], fuel: ['Fuel', '燃料', 'X'], goods: ['Food and goods', '食材與商品', 'X'], maint: ['Maintenance', '維修', 'X'], upkeep: ['Building upkeep', '建物維護', 'X'], insurance: ['Insurance', '保險', 'X'], marketing: ['Marketing', '行銷', 'X'], lease: ['Land lease', '土地租金', 'X'], research: ['Research', '研發', 'X'], eventcost: ['Event costs', '賽事成本', 'X'], emergency: ['Emergencies and responses', '應變處置', 'X'], friendsout: ["Tickets at friends' resorts", '好友度假村門票', 'X'],
   dep: ['Depreciation', '折舊', 'N'], interest: ['Loan interest', '貸款利息', 'F'], tax: ['Taxes', '稅', 'F'],
-  land: ['Land purchase', '購地', 'C'], build: ['Construction', '工程建設', 'C'], equip: ['Equipment', '設備採購', 'C'], refund: ['Undone or sold', '復原或出售', 'C'], acquire: ['Acquisitions', '收購', 'C'], loan: ['Loans in and out', '貸款收支', 'C'], capital: ['Founder capital', '創辦資本', 'C'],
+  land: ['Land purchase', '購地', 'C'], build: ['Construction', '工程建設', 'C'], equip: ['Equipment', '設備採購', 'C'], refund: ['Undone or sold', '復原或出售', 'C'], acquire: ['Acquisitions', '收購', 'C'], loan: ['Loans in and out', '貸款收支', 'C'], shares: ['Shares bought and sold', '股票買賣', 'C'], dividend: ['Dividends received', '股利收入', 'C'], equity: ['Own shares issued or bought back', '發行或買回自家股票', 'C'], payout: ['Dividends to shareholders', '發放股利', 'C'], capital: ['Founder capital', '創辦資本', 'C'],
 };
