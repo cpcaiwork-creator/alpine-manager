@@ -61,7 +61,8 @@ export function buildNet(R, T) {
   for (const r of runs) if (r.kind !== 'xc' && r.kind !== 'link' && r._st.upMax > 60) issues.push(['warn', 'uphill', r.name, r.id, Math.round(r._st.upMax)]);
   for (const b of B) if (!b.linked && !['wx', 'water', 'power', 'solar', 'windp', 'batt', 'pump', 'store', 'heli', 'crew'].includes(BUILD[b.k].kind)) issues.push(['warn', 'cutOff', b.name, b.id]);
   // Separate areas: groups of nodes with no connection between them.
-  let groups = 0; const seen = new Uint8Array(nodes.length); for (const n of nodes) if (!seen[n.i]) { groups++; const q = [n.i]; seen[n.i] = 1; while (q.length) { const m = nodes[q.pop()]; for (const e of m.out) if (!seen[e.b]) { seen[e.b] = 1; q.push(e.b); } for (const e of m.in) if (!seen[e.a]) { seen[e.a] = 1; q.push(e.a); } } } if (groups > 1 && bases.length) issues.push(['warn', 'islands', groups]);
+  // A junction that no lift or run is tied to (two runs that cross right at their ends) is not an area.
+  let groups = 0; const seen = new Uint8Array(nodes.length); for (const n of nodes) if (!seen[n.i] && (n.out.length || n.in.length)) { groups++; const q = [n.i]; seen[n.i] = 1; while (q.length) { const m = nodes[q.pop()]; for (const e of m.out) if (!seen[e.b]) { seen[e.b] = 1; q.push(e.b); } for (const e of m.in) if (!seen[e.a]) { seen[e.a] = 1; q.push(e.a); } } } if (groups > 1 && bases.length) issues.push(['warn', 'islands', groups]);
   return { nodes, edges, secs, bases, issues, fwd, back, ski, cross, groups };
 }
 /** Everything reachable from some nodes over edges that pass the test. dir 'out' follows edges, 'in' goes against them. */
