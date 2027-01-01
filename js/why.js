@@ -7,7 +7,7 @@ import * as X from './sim.js'; import * as EV from './events.js'; import * as T 
 /** A name for a warning that stays the same while its numbers change. */
 export const keyOf = a => a[1] + ':' + (a[1] === 'queue' ? 'q' : a[1] === 'short' ? a[2] : typeof a[3] === 'number' && hasId(a[1]) ? a[3] : a[1] === 'nosnow' ? 'all' : '');
 const hasId = k => ['liftCut', 'runCut', 'noReturn', 'topEmpty', 'noEasy', 'uphill', 'cutOff', 'broken', 'wind', 'worn', 'autoshut', 'waitLift'].includes(k);
-export const find = (S, R, key) => [...X.alerts(S, R), ...R._net.issues].find(a => keyOf(a) === key) || null;
+export const find = (S, R, key) => [...X.alerts(S, R), ...X.issues(R)].find(a => keyOf(a) === key) || null;
 const kindOf = (R, o) => ['lifts', 'runs', 'blds'].find(k => R[k].includes(o));
 const byId = (R, id) => R.lifts.find(q => q.id === id) || R.runs.find(q => q.id === id) || R.blds.find(q => q.id === id);
 export const byName = (R, n) => R.lifts.find(q => q.name === n) || R.runs.find(q => q.name === n) || R.blds.find(q => q.name === n);
@@ -34,7 +34,7 @@ export function explain(S, R, a) {
         const by = new Map(); for (const e of way) if (e.t === 'run') { const st = e.o._st, hard = e.level > 0; marks.push(piece(e.o, e.s0, e.s1, i => hard && st.g[i] > top)); if (hard) { let g = 0; st.g.forEach((v, i) => { if (st.s[i] >= e.s0 * st.flat && st.s[i] <= e.s1 * st.flat) g = Math.max(g, v); }); by.set(e.o, Math.max(by.get(e.o) || 0, g)); } }
         why = P(L(`This is the easiest way down from the top, and it is still too steep for beginners. They can manage slopes up to ${top}%. The red parts are steeper than that.`, `這是從上站下山最簡單的路線，但對初學者還是太陡。初學者最多能滑 ${top}% 的坡，紅色的地方超過了。`)); for (const [r, g] of by) things.push([r, L(`Up to ${num(g)}% steep`, `最陡 ${num(g)}%`)]);
       }
-      why += P(L('Only beginners are affected. To solve it, add a run marked Beginner. If the game does not offer one here, the mountain is too steep for it, and you can leave this as it is.', '只影響初學者。加一條「初級」雪道就能解決。如果這裡沒有初級可選，代表山勢太陡，放著也沒關係。')); fix.push([L('Add a run from this lift', '從這座纜車加一條雪道'), 'newrun:' + o.id]);
+      why += P(L('Only beginners are affected. There is room for an easy run here: add one marked Beginner.', '只影響初學者。這裡有空間蓋簡單的雪道，加一條「初級」就能解決。')); fix.push([L('Add a run from this lift', '從這座纜車加一條雪道'), 'newrun:' + o.id]);
     },
     topEmpty: () => { why = P(L('The top station is marked in red. No run starts there, so skiers who ride up have nowhere to go.', '紅圈是上站。那裡沒有雪道，滑雪者上去後無路可滑。')); things.push([o, '']); marks.push(line(o, false), spot(o.bx, o.bz)); fix.push([L('Add a run from this lift', '從這座纜車加一條雪道'), 'newrun:' + o.id]); },
     liftCut: () => { const g = gap(o.ax, o.az, n => N.fwd[n.i]); why = P(L('The lower station is marked in red. Guests start at the entrance, and no run, lift or short walk brings them there.', '紅圈是下站。遊客從入口出發，沒有雪道、纜車或步行路線能到那裡。') + (g ? ' ' + L(`The closest place they can reach is ${g} away (green).`, `他們能到的最近地點在 ${g} 外（綠圈）。`) : '')); things.push([o, '']); marks.push(line(o, false)); fix.push(LINK, ROAD); },

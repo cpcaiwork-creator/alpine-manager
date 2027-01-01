@@ -62,7 +62,7 @@ export function buildNet(R, T) {
   for (const b of B) if (!b.linked && !['wx', 'water', 'power', 'solar', 'windp', 'batt', 'pump', 'store', 'heli', 'crew'].includes(BUILD[b.k].kind)) issues.push(['warn', 'cutOff', b.name, b.id]);
   // Separate areas: groups of nodes with no connection between them.
   let groups = 0; const seen = new Uint8Array(nodes.length); for (const n of nodes) if (!seen[n.i]) { groups++; const q = [n.i]; seen[n.i] = 1; while (q.length) { const m = nodes[q.pop()]; for (const e of m.out) if (!seen[e.b]) { seen[e.b] = 1; q.push(e.b); } for (const e of m.in) if (!seen[e.a]) { seen[e.a] = 1; q.push(e.a); } } } if (groups > 1 && bases.length) issues.push(['warn', 'islands', groups]);
-  return { nodes, edges, secs, bases, issues, fwd, back, cross, groups };
+  return { nodes, edges, secs, bases, issues, fwd, back, ski, cross, groups };
 }
 /** Everything reachable from some nodes over edges that pass the test. dir 'out' follows edges, 'in' goes against them. */
 export function flood(nodes, from, dir, ok) { const seen = new Uint8Array(nodes.length), q = [...from]; q.forEach(i => { seen[i] = 1; }); while (q.length) for (const e of nodes[q.pop()][dir]) { const j = dir === 'out' ? e.b : e.a; if (!seen[j] && ok(e)) { seen[j] = 1; q.push(j); } } return seen; }
