@@ -1,7 +1,7 @@
 // Balance numbers. Everything that tunes the game is here or in catalog.js.
 // Units: metres, kilograms, °C, m/s, mm of water, kWh, and US dollars as the internal currency.
 // Shown on the start screen and in Settings. Raise the number and the date with every update.
-export const VERSION = 'v33', VERSION_DATE = '2027-01-01';
+export const VERSION = 'v34', VERSION_DATE = '2027-01-01';
 export const CFG = {
   tickMin: 5,                 // one engine step is five game minutes
   site: 5120, grid: 257, cell: 20, parcels: 8,
