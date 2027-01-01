@@ -1,9 +1,9 @@
 // The stock market: what a company owns, buys and sells there. The whole market is optional; a company that never opens it is not affected by it.
 // Saved in S.ex: o = equipment orders of this company, own = shares it holds, w = watchlist, tr = trades, ipo = the company's own listing, ev = its news.
 // Money only moves through the ledger (post), in accounts that do not count as operating revenue.
-import { clamp, sum, Rng, hash } from './util.js'; import { post, bookValue, finance } from './sim.js'; import { Industry, MAKERS, makerOf, D0 } from './makers.js';
+import { clamp, sum, Rng, hash } from './util.js'; import { post, bookValue, finance } from './sim.js'; import { Industry, MAKERS, HAPPEN, makerOf, D0 } from './makers.js';
 /** fee on trades, cost of going public, largest share of a company one player may hold, smallest share the founder keeps, part of the profit paid out. */
-export const EX = { fee: .005, ipoFee: .04, most: .2, keep: .51, payout: .25, founder: 10e6, days: 90, worth: 10e6, rep: 20, orders: 600 };
+export const EX = { fee: .005, ipoFee: .04, most: .2, keep: .51, payout: .25, founder: 10e6, days: 90, worth: 10e6, rep: 20, orders: 800, works: 3e5 };
 const today = S => Math.floor(S.t / 1440); const fresh = () => ({ v: 1, o: [], own: {}, w: [], tr: [], ipo: null, ev: [] });
 /** The saved part. An older save gets an empty one: what was built before the market existed is not counted as a sale. */
 export const ex = S => S.ex || (S.ex = fresh());
@@ -15,11 +15,15 @@ export function order(S, R, k, n, v, a) {
   if (o) { o.n += n; o.v += v; } else { o = { k, n, v, t }; if (now) o.d = t; else { o.a = a; o.r = R.id; } E.o.push(o); if (S._mk) S._mk.add(o); } if (E.o.length > EX.orders) { const i = E.o.findIndex(q => q.d !== undefined || q.x !== undefined); if (i >= 0) { E.o.splice(i, 1); S._mk = null; } }
 }
 const open = (S, R, a) => ex(S).o.findLast(o => o.a === a && o.r === R.id && o.d === undefined && o.x === undefined);
-export function delivered(S, R, a) { const o = open(S, R, a); if (!o) return; o.d = Math.max(o.t, today(S)); if (S._mk) { if (o.d > S._mk.day) S._mk.put('out', o.d, o); else S._mk = null; } }
+/** One thing can have two orders: the machine from its maker and the building work. */
+export function delivered(S, R, a) { let o; while (o = open(S, R, a)) handOver(S, o); }
+function handOver(S, o) { o.d = Math.max(o.t, today(S)); if (S._mk) { if (o.d > S._mk.day) S._mk.put('out', o.d, o); else S._mk = null; } }
 /** Undone within two days: the whole price came back, so the order never happened. */
-export function unorder(S, R, a) { const E = ex(S), o = open(S, R, a) || E.o.findLast(q => q.a === a && q.r === R.id); if (!o) return; E.o.splice(E.o.indexOf(o), 1); S._mk = null; }
+export function unorder(S, R, a) { const E = ex(S), n = E.o.length; E.o = E.o.filter(q => !(q.a === a && q.r === R.id)); if (E.o.length < n) S._mk = null; }
 /** Torn down before it was finished: the maker keeps the deposit. Returns a way back for undo. */
-export function cancel(S, R, a) { const o = open(S, R, a); if (!o) return () => { }; o.x = Math.max(o.t, today(S) + 1); if (S._mk) S._mk = null; return () => { delete o.x; S._mk = null; }; }
+export function cancel(S, R, a) { const l = []; let o; while (o = open(S, R, a)) { o.x = Math.max(o.t, today(S) + 1); l.push(o); } if (l.length) S._mk = null; return () => { for (const q of l) delete q.x; if (l.length) S._mk = null; }; }
+/** Large building work goes to the listed construction company. */
+export const works = (S, R, v, a) => { if (v >= EX.works) order(S, R, 'works', 1, v, a); };
 /* ---------- the market ---------- */
 /** All makers up to today. Worked out only when somebody looks at the market or owns shares. */
 export function market(S) {
@@ -94,5 +98,5 @@ export function shift(S, days) { const I = S.ex && S.ex.ipo; if (I) { I.t0 += da
 export function index(S, pick = () => true) { const I = market(S), l = companies(S).filter(pick), n = I.day - D0, a = [1000]; for (let j = 1; j <= n; j++) { let p = 0, q = 0; for (const c of l) { const i = j - (c.d1 - D0) + c.px.length - 1; if (i < 1 || i >= c.px.length) continue; p += c.px[i - 1] * c.total; q += c.px[i] * c.total; } a.push(a[j - 1] * (p ? q / p : 1)); } return a; }
 /** Why a maker's shares stand where they stand: [reason, effect from −1 to 1, number]. All taken from the simulation. */
 export function reasons(S, c) {
-  const I = market(S), m = c.c, l = []; if (c.kind === 'maker') { const yr = m.E * 365, ord = m.ord90 * 4 / yr - 1, n = m.N.length, old = sum(m.N.slice(Math.max(0, n - 455), n - 365)), now = sum(m.N.slice(-90)), snow = sum(Object.entries(m.m.mix), ([k, v]) => v * I.win[k]); l.push(['orders', ord, ord], ['profit', clamp((now - old) / (yr * .02), -1, 1), now], ['cycle', I.cyc, 0], [m.m.ind === 'snow' ? 'dry' : 'snow', (m.m.ind === 'snow' ? -1 : 1) * snow * 2, snow], ['mood', (I.mood + m.mood) * 8, I.mood + m.mood]); } return l.map(q => [q[0], clamp(q[1], -1, 1), q[2]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  const I = market(S), m = c.c, l = []; if (c.kind === 'maker' && m.m.rev) { const M = m.m, yr = m.E * 365, n = m.N.length, now = m.ttmN, old = sum(m.N.slice(Math.max(0, n - 455), n - 90)), snow = sum(Object.entries(M.mix), ([k, v]) => v * (I.win[k] + I.now[k])) / 2, ev = I.news.findLast(e => e.k === 'event' && e.i === c.i && I.day - e.d < 240); if (ev) l.push(['event', HAPPEN[M.ind][ev.x.j][0] * 6, ev]); l.push(['sales', ((m.run + m.mo) / yr - 1) * 3, 0], ['profit', clamp((now - old) / (yr * .02), -1, 1), now], ['cycle', I.cyc * M.cyc * 3, 0], [M.snow < 0 ? 'claims' : 'snowy', snow * M.snow * 6, snow], ['mood', (I.mood + m.mood) * 8, 0]); } else if (c.kind === 'maker') { const yr = m.E * 365, ord = m.ord90 * 4 / yr - 1, n = m.N.length, old = sum(m.N.slice(Math.max(0, n - 455), n - 365)), now = sum(m.N.slice(-90)), snow = sum(Object.entries(m.m.mix), ([k, v]) => v * I.win[k]); l.push(['orders', ord, ord], ['profit', clamp((now - old) / (yr * .02), -1, 1), now], ['cycle', I.cyc, 0], [m.m.ind === 'snow' ? 'dry' : 'snow', (m.m.ind === 'snow' ? -1 : 1) * snow * 2, snow], ['mood', (I.mood + m.mood) * 8, I.mood + m.mood]); } return l.map(q => [q[0], clamp(q[1], -1, 1), q[2]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
 }
