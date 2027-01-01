@@ -3,6 +3,7 @@ import { clamp, nearLine, spline, hash, Rng, DEG } from './util.js';
 import { CFG } from './config.js';
 import { LIFTS, BUILD, GEAR } from './catalog.js';
 import { runStats, nearRun } from './net.js';
+import { gradeOp, fixed } from './level.js';
 const H = CFG.site / 2, PS = CFG.site / CFG.parcels;
 export const parcelAt = (x, z) => Math.abs(x) >= H || Math.abs(z) >= H ? -1 : Math.floor((z + H) / PS) * CFG.parcels + Math.floor((x + H) / PS);
 export const owns = (R, x, z) => { const p = parcelAt(x, z); return p >= 0 && R.parcels[p] > 0; };
@@ -28,7 +29,10 @@ export function liftPlan(S, R, k, a, b, ignore) {
   const cost = r3(price + works), travel = len / L.speed / 60 + (L.look === 'tram' ? 1.5 : 0), carriers = L.look === 'tram' || L.look === 'rail' ? 2 : Math.max(2, Math.round(L.pph / L.seats / 3600 * (len * 2 / L.speed)));
   return { t: 'lift', k, a: A, b: B, len, rise, grade, price: r3(price), works: r3(works), cost, days: days(S, 45 + len / 25), travel, carriers, towers: surf ? 0 : n - 1, prof: pts, errs, ok: !errs.length, kwFull: L.idle + L.kw * rise / 100 };
 }
-export function runPlan(S, R, pts, o) {
+export function runPlan(S, R, pts, o) { // level: with the small rises cut away, as the finished run will be
+  if (!o.level) return layRun(S, R, pts, o); const T = R._t, op = gradeOp(T, { pts, ...o }, fixed(R)), h = T.h; if (!op) return layRun(S, R, pts, o); T.h = h.slice(); try { const v = T.shape(op), p = layRun(S, R, pts, o), c = r3(v * 5.5 * costK(S, R)); p.parts.earth += c; p.cost += c; return p; } finally { T.h = h; }
+}
+function layRun(S, R, pts, o) {
   const T = R._t, st = runStats(T, pts, o.width, o.kind, o.curve ?? 1), errs = []; if (st.len < 80) errs.push(err('short', 80)); if (o.kind !== 'xc' && o.kind !== 'link' && st.drop < 8) errs.push(err('flat')); if (st.max > 130) errs.push(err('cliff', Math.round(st.max)));
   let trees = 0; for (let i = 0; i < st.line.length; i++) { const p = st.line[i]; if (!owns(R, p[0], p[1])) { errs.push(err('land')); break; } if (!st.sp[i]) trees += T.forest(p[0], p[1], R.geo.dry) * 20 * st.w[i] / 1e4; }
   for (const b of R.blds) { const q = BUILD[b.k], n = nearRun(st, b.x, b.z); if (n.d < n.half + Math.min(q.w, q.d) / 2 - 4 && st.sp[n.i] !== 2) { errs.push(err('hit', b.name)); break; } }
@@ -66,7 +70,7 @@ export function suggest(S, R, all) {
   for (let j = -2300; j <= 2300; j += 115) for (let i = -2300; i <= 2300; i += 115) { if (!mine(i, j) || T.slope(i, j, 60) > 10) continue; const y = T.at(i, j); let room = 0; for (const [u, v] of [[90, 0], [-90, 0], [0, 90], [0, -90]]) if (mine(i + u * 1.6, j + v * 1.6) && T.slope(i + u, j + v, 40) < 13) room++; if (room < 2) continue;
     for (let a = 0; a < 16; a++) for (const d of [450, 650, 850, 1100, 1400]) { const x = i + Math.cos(a * Math.PI / 8) * d, z = j + Math.sin(a * Math.PI / 8) * d; if (!mine(x, z) || !mine((x + i) / 2, (z + j) / 2)) continue; const h = T.at(x, z) - y, g = h / d; if (h < 12 || g > .42 || g < .025) continue; const m = T.slope((x + i) / 2, (z + j) / 2, 80), asp = -(z - j) / d * -north; const sc = Math.min(1, h / want) * 3 + room * .25 + asp * .5 - Math.abs(g - .23) * 4 - (T.slope(x, z, 40) > 20 ? 1 : 0) - (m > 26 ? 1 : 0) + (y - lo) / Math.max(1, hi - lo) * .7 + cold(y) * 2.2; if (!best || sc > best.sc) best = { sc, b: [i, j], t: [x, z], h, d }; } }
   if (!best) return null; const plans = [], kind = best.h < 45 ? 'tbar' : best.d > 1200 ? 'chair4' : 'chair2', lift = [kind, 'chair2', 'tbar', 'rope', 'magic'].map(k => liftPlan(S, R, k, best.b, best.t)).find(p => p.ok); if (!lift) return null; plans.push(lift);
-  const dx = (best.t[0] - best.b[0]) / best.d, dz = (best.t[1] - best.b[1]) / best.d; for (const [side, g, w] of [[1, .16, 38], [-1, .3, 34]]) { const a = [best.t[0] + dz * 32 * side, best.t[1] - dx * 32 * side], b = [best.b[0] + dz * 34 * side, best.b[1] - dx * 34 * side]; const m = [(a[0] + b[0]) / 2 + dz * best.d * .24 * side, (a[1] + b[1]) / 2 - dx * best.d * .24 * side]; let p = null; if (mine(...m) && T.at(...m) < T.at(...a) - 5 && T.at(...m) > T.at(...b) + 5) { const u = T.route(a, m, g, { own: mine }), v = T.route(m, b, g, { own: mine }); if (u && v) p = [...u, ...v.slice(1)]; } p = p || T.route(a, b, g, { own: mine }); if (p) { const q = runPlan(S, R, p, { width: w, kind: 'piste', light: 0, snow: 1 }); if (q.ok) plans.push(q); } }
+  const dx = (best.t[0] - best.b[0]) / best.d, dz = (best.t[1] - best.b[1]) / best.d; for (const [side, g, w] of [[1, .16, 38], [-1, .3, 34]]) { const a = [best.t[0] + dz * 32 * side, best.t[1] - dx * 32 * side], b = [best.b[0] + dz * 34 * side, best.b[1] - dx * 34 * side]; const m = [(a[0] + b[0]) / 2 + dz * best.d * .24 * side, (a[1] + b[1]) / 2 - dx * best.d * .24 * side]; let p = null; if (mine(...m) && T.at(...m) < T.at(...a) - 5 && T.at(...m) > T.at(...b) + 5) { const u = T.route(a, m, g, { own: mine }), v = T.route(m, b, g, { own: mine }); if (u && v) p = [...u, ...v.slice(1)]; } p = p || T.route(a, b, g, { own: mine }); if (p) { const q = runPlan(S, R, p, { width: w, kind: 'piste', light: 0, snow: 1, level: 1 }); if (q.ok) plans.push(q); } }
   const at = [best.b[0] - dx * 70, best.b[1] - dz * 70]; return { plans, base: best.b, top: best.t, near: at };
 }
 /** Ski runs the game lays out by itself from the top of a lift: at most one per difficulty, clear of buildings and of the runs that exist.
@@ -83,7 +87,7 @@ export function autoRuns(S, R, l) {
       const L = p.st.line; let far = 1; if (R.runs.length) { let n = 0; far = 0; for (let i = Math.floor(L.length * .15); i < L.length * .85; i += 2) { n++; far += Math.min(120, ...R.runs.map(r => nearRun(r._st, ...L[i]).d)) / 120; } far /= Math.max(1, n); } out.push({ p, far });
     } return out;
   };
-  const pick = (list, up, near) => { const best = []; for (const { p, far } of list) { if (p.st.upMax > up || far < near) continue; const sc = far * 2 - p.cost / 4e6 - p.st.upMax / 60, k = p.st.level; if (!best[k] || sc > best[k].sc) best[k] = { sc, p }; } return best.filter(Boolean).map(q => q.p); };
+  const pick = (list, up, near) => { const best = []; for (const { p, far } of list) { if (p.st.upMax > up || far < near) continue; const sc = far * 2 - p.cost / 4e6 - p.st.upMax / 60 - p.st.up / 6, k = p.st.level; if (!best[k] || sc > best[k].sc) best[k] = { sc, p }; } return best.filter(Boolean).map(q => runPlan(S, R, q.p.pts, { width: 34, kind: 'piste', light: 0, snow: 1, level: 1 })).filter(p => p.ok && p.st.up < 1.5); };
   const home = plans([l.ax, l.az]); for (const [up, near] of [[60, .25], [160, .1]]) { const o = pick(home, up, near); if (o.length) return o; }
   const away = []; for (const q of others) { const w = plans(q); away.push(...w); for (const [up, near] of [[60, .25], [160, .1]]) { const o = pick(w, up, near); if (o.length) return o; } }
   return pick([...home, ...away], 400, 0);
@@ -94,8 +98,8 @@ export function joint(R, p, lim = 160) { let b = null, d0 = lim; for (const r of
 export function linkPlan(S, R, a, b) {
   const T = R._t, A = joint(R, a), Z = joint(R, b), fail = e => ({ t: 'run', kind: 'link', bare: true, pts: [A || a, Z || b], width: 14, st: runStats(T, [A || a, Z || b], 14, 'link'), errs: [e], ok: false, cost: 0, days: 0 }); if (!A || !Z) return fail(err('loose')); if (Math.hypot(A[0] - Z[0], A[1] - Z[1]) < 80) return fail(err('short', 80));
   const [p, q] = T.at(...A) >= T.at(...Z) ? [A, Z] : [Z, A], blocked = R.blds.map(b => [b.x, b.z, Math.max(BUILD[b.k].w, BUILD[b.k].d) * .7 + 20]), own = (x, z) => owns(R, x, z) && !blocked.some(b => Math.abs(x - b[0]) < b[2] && Math.abs(z - b[1]) < b[2]), drop = (T.at(...p) - T.at(...q)) / Math.hypot(p[0] - q[0], p[1] - q[1]); let best = null, worst = null;
-  for (const g of [.06, .1, .16, .25, Math.max(.06, drop * 1.15)]) { const pts = T.route(p, q, g, { own }); if (!pts || pts.length < 2) continue; const n = runPlan(S, R, pts, { width: 14, kind: 'link', light: 0, snow: 1 }), sc = n.st.up * 12 + n.st.len + Math.max(0, n.st.max - 30) * 25; n.bare = true; if (n.ok ? !best || sc < best.sc : !worst) { if (n.ok) best = { sc, n }; else worst = n; } } if (!best) return worst || fail(err('land'));
-  return S.mode !== 'sandbox' && best.n.cost > S.cash ? Object.assign(runPlan(S, R, best.n.pts, { width: 14, kind: 'link', light: 0, snow: 0 }), { bare: true }) : best.n;
+  for (const g of [.06, .1, .16, .25, Math.max(.06, drop * 1.15)]) { const pts = T.route(p, q, g, { own }); if (!pts || pts.length < 2) continue; const n = runPlan(S, R, pts, { width: 14, kind: 'link', light: 0, snow: 1, level: 1 }), sc = n.st.up * 12 + n.st.len + Math.max(0, n.st.max - 30) * 25; n.bare = true; if (n.ok ? !best || sc < best.sc : !worst) { if (n.ok) best = { sc, n }; else worst = n; } } if (!best) return worst || fail(err('land'));
+  return S.mode !== 'sandbox' && best.n.cost > S.cash ? Object.assign(runPlan(S, R, best.n.pts, { width: 14, kind: 'link', light: 0, snow: 0, level: 1 }), { bare: true }) : best.n;
 }
 /** Nearest valid spot for a building around a point. */
 export function findSpot(S, R, k, x, z, max = 420) { let best = null; for (let r = 0; r <= max; r += 18) { for (let a = 0; a < 16; a++) { const px = x + Math.cos(a * .3927 + r) * r, pz = z + Math.sin(a * .3927 + r) * r, g = R._t.grad(px, pz), rot = Math.atan2(g[1], g[0]) + Math.PI / 2, p = buildPlan(S, R, k, px, pz, rot); if (p.ok && (!best || p.slope + r * .03 < best.v)) best = { v: p.slope + r * .03, p }; if (!r) break; } if (best && r > 60) break; } return best && best.p; }

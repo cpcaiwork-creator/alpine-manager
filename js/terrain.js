@@ -41,10 +41,17 @@ export class Terrain {
   forest(x, z, dry = 0) { const y = this.at(x, z), s = this.slope(x, z), k = smooth(this.treeLine + 60, this.treeLine - 260, y + this.nz(x / 300, z / 300) * 160) * smooth(44, 32, s); return clamp(k * smooth(-.35, .25, this.nz(x / 420 + 7, z / 420) + .32 - dry * 1.4)); }
   /** Edit: raise, lower, level. Returns cubic metres moved. */
   edit(op, record = true) {
+    if (op.t === 'grade') { const v = this.shape(op); if (record) this.edits.push(op); this.finish(); return v; }
     let vol = 0; const { x, z, r, k } = op, i0 = Math.max(0, Math.floor((x - r + H) / C)), i1 = Math.min(N - 1, Math.ceil((x + r + H) / C)), j0 = Math.max(0, Math.floor((z - r + H) / C)), j1 = Math.min(N - 1, Math.ceil((z + r + H) / C));
     if (op.y === undefined && op.t === 'level') op.y = this.at(x, z);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(i * C - H - x, j * C - H - z); if (d > r) continue; const f = smooth(r, r * (op.t === 'level' ? .55 : 0), d), q = j * N + i, o = this.h[q]; this.h[q] = op.t === 'raise' ? o + k * f : op.t === 'lower' ? o - k * f : lerp(o, op.y, f); vol += Math.abs(this.h[q] - o) * C * C; }
     if (record) this.edits.push(op); this.finish(); return vol;
+  }
+  /** Adds the height changes of a 'grade' edit: full on the run, fading out beside it. Returns cubic metres moved. */
+  shape(op) {
+    const D = new Map(), parts = typeof op.l[0][0] === 'number' ? [op.l] : op.l; for (const L of parts) for (let q = 1; q < L.length; q++) { const a = L[q - 1], b = L[q], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1, R = op.w + 16 + 26 + Math.max(Math.abs(a[2]), Math.abs(b[2])) * 2;
+      for (let j = Math.max(0, Math.floor((Math.min(a[1], b[1]) - R + H) / C)); j <= Math.min(N - 1, (Math.max(a[1], b[1]) + R + H) / C); j++) for (let i = Math.max(0, Math.floor((Math.min(a[0], b[0]) - R + H) / C)); i <= Math.min(N - 1, (Math.max(a[0], b[0]) + R + H) / C); i++) { const x = i * C - H, z = j * C - H, t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1), d = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); if (d > R) continue; const k = j * N + i, o = D.get(k); if (!o || d < o[0]) D.set(k, [d, a[2] + (b[2] - a[2]) * t, R]); } }
+    let vol = 0; for (const [k, [d, v, R]] of D) { let f = smooth(R, op.w + 16, d); if (f && op.keep.length) { const x = k % N * C - H, z = Math.floor(k / N) * C - H; for (const q of op.keep) { const e = Math.hypot(x - q[0], z - q[1]); if (e < q[2] + 22) f *= smooth(q[2], q[2] + 22, e); } } this.h[k] += v * f; vol += Math.abs(v * f) * C * C; } return vol;
   }
   replay(edits) { this.h = this.base.slice(); this.edits = []; for (const e of edits) this.edit(e); this.finish(); }
   /** Best route on the ground from a to b. grade = wanted fall (0.2 = 20 %). Uphill is costly unless climb is true. */
