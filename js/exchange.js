@@ -3,7 +3,7 @@
 // Money only moves through the ledger (post), in accounts that do not count as operating revenue.
 import { clamp, sum, Rng, hash } from './util.js'; import { post, bookValue, finance } from './sim.js'; import { Industry, MAKERS, HAPPEN, makerOf, D0 } from './makers.js';
 /** fee on trades, cost of going public, largest share of a company one player may hold, smallest share the founder keeps, part of the profit paid out. */
-export const EX = { fee: .005, ipoFee: .04, most: .2, keep: .51, payout: .25, founder: 10e6, days: 90, worth: 10e6, rep: 20, orders: 800, works: 3e5 };
+export const EX = { fee: .005, ipoFee: .04, most: .2, keep: .51, payout: .25, founder: 10e6, days: 90, worth: 10e6, rep: 20, orders: 800, works: 3e5, push: .5, pushNew: .8, under: .03, again: 365 };
 const today = S => Math.floor(S.t / 1440); const fresh = () => ({ v: 1, o: [], own: {}, w: [], tr: [], ipo: null, ev: [] });
 /** The saved part. An older save gets an empty one: what was built before the market existed is not counted as a sale. */
 export const ex = S => S.ex || (S.ex = fresh());
@@ -46,14 +46,24 @@ export const before = (c, n) => c.px[Math.max(0, c.px.length - 1 - n)];
 export function room(S, c) {
   const have = (ex(S).own[c.key] || {}).n || 0; if (c.kind === 'maker') return Math.max(0, Math.floor(c.total * EX.most) - have); const id = c.kind === 'me' ? ex(S).ipo.id : c.p.id, others = sum(Object.entries(S._peers || {}), ([u, p]) => u === c.u ? 0 : sum((p.own || []).filter(q => q[2] === id), q => q[1])), free = Math.max(0, c.out - others - (c.kind === 'me' ? 0 : have)); return c.kind === 'me' ? free : Math.max(0, Math.min(free, Math.floor(c.total * EX.most) - have));
 }
-export const canBuy = (S, c) => Math.max(0, Math.min(room(S, c), Math.floor(S.cash / (priceOf(c) * (1 + EX.fee)))));
+/* Large orders move the price against the one who places them, and the effect fades over some weeks. Selling and buying back at once therefore always costs money.
+   For the player's own company the public price itself moves; for the others only the price of the player's next orders does. */
+const push = (S, c) => { const q = (ex(S).pr || {})[c.key]; return q ? q.v * .95 ** Math.max(0, today(S) - q.d) : 0; };
+const moved = (S, c, i) => { const E = ex(S); if (c.kind === 'me') { E.ipo.m += i; E.ipo.px[E.ipo.px.length - 1] *= Math.exp(i); } else { const P = E.pr || (E.pr = {}), v = push(S, c) + i; for (const k in P) if (Math.abs(P[k].v * .95 ** (today(S) - P[k].d)) < 1e-4) delete P[k]; P[c.key] = { v, d: today(S) }; } };
+/** What an order of n shares really costs or brings: k = buy, sell, or issue (new shares of the own company). i = how far it moves the price. */
+export function quote(S, c, n, k) { const i = (k === 'issue' ? EX.pushNew : EX.push) * n / c.total * (k === 'buy' ? 1 : -1), p = priceOf(c) * Math.exp(push(S, c) + i / 2) * (k === 'issue' ? 1 - EX.under : 1); return { p, i, v: n * p * (k === 'buy' ? 1 + EX.fee : 1 - (k === 'issue' ? EX.ipoFee : EX.fee)) }; }
+export const canBuy = (S, c) => { let a = 0, b = Math.max(0, room(S, c)); if (quote(S, c, b, 'buy').v <= S.cash) return b; while (b - a > 1) { const m = Math.floor((a + b) / 2); if (quote(S, c, m, 'buy').v <= S.cash) a = m; else b = m; } return a; };
+/** New shares the player's company may still sell. The founder always keeps 51%. */
+export const canIssue = S => { const I = ex(S).ipo; return I ? Math.max(0, Math.floor((I.total - I.out) * (1 - EX.keep) / EX.keep - I.out)) : 0; };
+/** Sells more new shares of the listed company on the market. */
+export function issue(S, n) { const c = find(S, 'me'), I = ex(S).ipo; n = Math.floor(n); if (!c || !(n > 0) || n > canIssue(S)) return 0; const q = quote(S, c, n, 'issue'); moved(S, c, q.i); I.total += n; I.out += n; post(S, null, 'equity', q.v, 'issue', c.sym); log(S, { k: 'issue', sym: c.sym, n, p: q.p }); news(S, 'issue', { n, p: q.p }); return n; }
 const log = (S, o) => { const t = ex(S).tr; t.push({ t: S.t, ...o }); if (t.length > 80) t.shift(); };
 export function buy(S, key, n) {
-  const c = find(S, key); n = Math.floor(n); if (!c || !(n > 0) || n > canBuy(S, c)) return 0; const p = priceOf(c), cost = n * p * (1 + EX.fee), E = ex(S);
-  if (c.kind === 'me') { const I = E.ipo; I.out -= n; I.total -= n; post(S, null, 'equity', -cost, 'buyback', c.sym); log(S, { k: 'back', sym: c.sym, n, p }); news(S, 'back', { n }); if (I.out <= 0) { news(S, 'left', { sym: I.sym }); E.ipo = null; } return n; }
+  const c = find(S, key); n = Math.floor(n); if (!c || !(n > 0) || n > canBuy(S, c)) return 0; const Q = quote(S, c, n, 'buy'), p = Q.p, cost = Q.v, E = ex(S); moved(S, c, Q.i);
+  if (c.kind === 'me') { const I = E.ipo; I.out -= n; I.total -= n; post(S, null, 'equity', -cost, 'buyback', c.sym); log(S, { k: 'back', sym: c.sym, n, p }); news(S, 'back', { n }); if (I.out <= 0) { news(S, 'left', { sym: I.sym }); E.ipo = null; E.gone = today(S); } return n; }
   const h = E.own[key] || (E.own[key] = { n: 0, c: 0, dd: c.dv.length ? last(c.dv)[0] : -1e9, id: c.p ? c.p.id : 0 }); h.n += n; h.c += cost; h.p = p; h.s = c.sym; post(S, null, 'shares', -cost, 'sharesBuy', c.sym); log(S, { k: 'buy', sym: c.sym, n, p }); return n;
 }
-export function sell(S, key, n) { const c = find(S, key), h = ex(S).own[key]; n = Math.floor(n); if (!c || !h || !(n > 0) || n > h.n) return 0; out(S, key, n, priceOf(c), c.sym, 'sell'); return n; }
+export function sell(S, key, n) { const c = find(S, key), h = ex(S).own[key]; n = Math.floor(n); if (!c || !h || !(n > 0) || n > h.n) return 0; const q = quote(S, c, n, 'sell'); out(S, key, n, q.p, c.sym, 'sell'); moved(S, c, q.i); return n; }
 function out(S, key, n, p, sym, k) { const E = ex(S), h = E.own[key], v = n * p * (1 - (k === 'sell' ? EX.fee : 0)), won = v - h.c * n / h.n; h.c -= h.c * n / h.n; h.n -= n; if (h.n <= 0) delete E.own[key]; post(S, null, 'shares', v, 'sharesSell', sym); log(S, { k, sym, n, p, won }); }
 /** Value of the shares held. Shares of other players' companies count at most at what they cost, so that two companies cannot make each other grow by owning each other. */
 export function holdings(S, careful) { const E = ex(S), k = Object.keys(E.own); if (!k.length) return 0; const l = companies(S); return sum(k, key => { const h = E.own[key], c = l.find(q => q.key === key), v = h.n * (c ? priceOf(c) : h.p || 0); return careful && key[1] === ':' ? Math.min(v, h.c) : v; }); }
@@ -64,7 +74,7 @@ export function worth(S) {
   const cash = S.cash - S.loan + holdings(S, true), book = sum(S.resorts, r => bookValue(S, r)), F = finance(S, 365), w = Math.min(1, F.n / 365), year = S.books.length ? F.net / F.n * 365 * w : 0, rep = S.resorts.length ? sum(S.resorts, r => r.rep) / S.resorts.length : 0, net = cash + book;
   return { cash, book, year, rep, net, days: S.books.length, v: Math.max(.3 * net, 1e5, cash + .7 * book + 6 * year * (year > 0 ? .7 + .6 * rep / 100 : .5)) };
 }
-export const rules = (S, w = worth(S)) => [['days', w.days, EX.days, w.days >= EX.days], ['worth', w.net, EX.worth, w.net >= EX.worth], ['rep', w.rep, EX.rep, w.rep >= EX.rep], ['open', 0, 0, S.resorts.some(r => r.lifts.some(l => l.ready <= 0) && r.runs.some(q => q.ready <= 0)) && !S.over]];
+export const rules = (S, w = worth(S)) => [['days', w.days, EX.days, w.days >= EX.days], ['worth', w.net, EX.worth, w.net >= EX.worth], ['rep', w.rep, EX.rep, w.rep >= EX.rep], ['open', 0, 0, S.resorts.some(r => r.lifts.some(l => l.ready <= 0) && r.runs.some(q => q.ready <= 0)) && !S.over], ...(ex(S).gone !== undefined && today(S) - ex(S).gone < EX.again ? [['again', today(S) - ex(S).gone, EX.again, false]] : [])];
 /** An offer of pct per cent: how many new shares, at which price, and how many of them investors will probably take. */
 export function offer(S, pct, w = worth(S)) { const f = clamp(pct, 1, 100 - EX.keep * 100) / 100, n = Math.round(EX.founder * f / (1 - f)), p = w.v / EX.founder, take = clamp(.5 + .45 * w.rep / 100 + (w.year > 0 ? .25 : -.1) - .35 * f, .3, 1), sold = Math.floor(n * take); return { n, p, take, sold, gross: sold * p, get: sold * p * (1 - EX.ipoFee), part: sold / (EX.founder + sold) }; }
 export const symbolOk = (S, s) => /^[A-Z]{2,5}$/.test(s) && !companies(S).some(c => c.sym === s);
@@ -92,7 +102,7 @@ export function parse(s) {
 }
 /** Before a company moves to another world: shares become money, orders stay behind, the company's own listing comes along. */
 export function pack(S) { const E = S.ex; if (!E) return; for (const k of Object.keys(E.own)) { const h = E.own[k], c = k[1] === ':' ? null : find(S, k); out(S, k, h.n, c ? priceOf(c) : h.p, h.s, 'sell'); } E.o = []; E.w = []; E.ev = []; E.tr = []; S._mk = null; }
-export function shift(S, days) { const I = S.ex && S.ex.ipo; if (I) { I.t0 += days; I.d1 += days; for (const v of I.dv) v[0] += days; } }
+export function shift(S, days) { const I = S.ex && S.ex.ipo; if (I) { I.t0 += days; delete S.ex.pr; delete S.ex.gone; I.d1 += days; for (const v of I.dv) v[0] += days; } }
 /* ---------- for the pages ---------- */
 /** The market as one number, 1000 on the first day. A company that joins or leaves does not move it: each day only companies present on both days count. */
 export function index(S, pick = () => true) { const I = market(S), l = companies(S).filter(pick), n = I.day - D0, a = [1000]; for (let j = 1; j <= n; j++) { let p = 0, q = 0; for (const c of l) { const i = j - (c.d1 - D0) + c.px.length - 1; if (i < 1 || i >= c.px.length) continue; p += c.px[i - 1] * c.total; q += c.px[i] * c.total; } a.push(a[j - 1] * (p ? q / p : 1)); } return a; }
