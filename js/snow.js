@@ -26,7 +26,7 @@ export function step(c, t, sn, rain, melt, h, n, B) {
   const m = Math.min(S, melt); if (m > 0) { const k = 1 - m / S; c.n *= k; c.m *= k; c.q += m; c.f = Math.max(0, c.f - m); D *= k; S -= m; } c.q += rain;
   const hold = .05 * S; if (c.q > hold) { out = (c.q - hold) * Math.min(1, .55 * h); c.q -= out; }
   if (t < -.5 && c.q > 0) { const z = Math.min(c.q, -t * .3 * h); c.q -= z; c.n += z; c.i = clamp(c.i + z / (2.5 + S * .03) * .5); }
-  if (S < .4) { out += c.n + c.m + c.q; c.n = c.m = c.q = c.f = 0; c.r = 300; c.i = 0; } else { const M = c.n + c.m + c.q; c.r = clamp(M / Math.max(1e-6, D), 40, 620); const top = c.q > .02 * S ? 460 : t > -3 ? 340 : 270; if (c.r < top) c.r += (top - c.r) * (1 - Math.exp(-(c.q > .02 * S ? .02 : t > -3 ? .007 : .003) * h)); } // packing changes depth and density, never mass
+  if (S < .4) { out += c.n + c.m + c.q; c.n = c.m = c.q = c.f = 0; c.r = 300; c.i = 0; } else { const M = c.n + c.m + c.q; c.r = clamp(M / Math.max(1e-6, D), 40, 620); const deep = clamp((S - 250) / 500), top = Math.max(c.q > .02 * S ? 460 : t > -3 ? 340 : 270, 270 + 130 * deep); if (c.r < top) c.r += (top - c.r) * (1 - Math.exp(-(c.q > .02 * S ? .02 : t > -3 ? .007 : .003 + .004 * deep) * h)); } // packing changes depth and density, never mass; a deep snowpack also settles under its own weight
   c.f *= Math.exp(-(t > -2 ? .035 : .011) * h); c.ts = Math.min(c.n + c.m > 0 ? 0 : 60, t + 3 * n.sun - (n.up < 0 ? 5 : 0) * (1 - n.cloud)); if (B) B.out += out; return out;
 }
 /** Snow, wind and melt for the whole mountain. h = hours covered. */
@@ -51,6 +51,8 @@ export const wetness = c => smooth(.008, .05, c.q / Math.max(1, c.n + c.m));
 export const addMachine = (c, mm) => { const D = (c.n + c.m + c.q) / c.r + mm / 430; c.m += mm; c.r = (c.n + c.m + c.q) / D; };
 /** Taking mass off keeps the density. */
 export const scrape = (c, mm) => { const S = c.n + c.m, v = Math.min(S, mm); if (S > 0) { const k = 1 - v / S; c.n *= k; c.m *= k; c.f *= k; c.q *= k; } return v; };
+/** A run never lies bare between deep snow: wind, slides and groomers bring snow in from both sides until the run holds most of what lies beside it. What the run gains, the land loses. s = part of a run, c = the land there, u = area of the run part / area of the land. Returns mm taken from the land. */
+export function fill(s, c, u, h) { const gap = .85 * (c.n + c.m) - s.n - s.m, v = Math.min(gap * (1 - Math.exp(-.05 * h)), c.n * .05 / Math.max(.05, u)); if (!(v > .01)) return 0; const D = (s.n + s.m + s.q) / s.r + v / Math.max(c.r, 300), k = v * u / c.n, was = c.n; if (s.n + s.m <= 0) s.ts = c.ts; s.n += v; s.r = clamp((s.n + s.m + s.q) / D, 40, 620); c.n *= 1 - k; c.f *= 1 - k; return was - c.n; }
 /** Groomers push snow along a run: from deep parts, first the nearest uphill, onto parts that are too thin to ski. No snow is made or lost. sg = facts of each part, area in m². Depths in cm. */
 export function push(seg, sg, want = 32, keep = 40) {
   let moved = 0; const give = (a, b, i, j) => { const S = a.n + a.m + a.q, spare = (depth(a) - keep) / 100 * a.r * sg[j].area, room = (want - depth(b)) / 100 * a.r * sg[i].area, v = Math.min(spare, room); if (!(v > 0) || S <= 0) return; const k = v / sg[j].area / S, u = sg[j].area / sg[i].area, D = (b.n + b.m + b.q) / b.r; let g = 0; for (const f of ['n', 'm', 'q']) { const d = a[f] * k; a[f] -= d; b[f] += d * u; g += d * u; } const fr = a.f * k; a.f -= fr; b.f = Math.min(b.n, b.f + fr * u); b.r = (b.n + b.m + b.q) / (D + g / a.r); moved += v; };

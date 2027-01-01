@@ -1,7 +1,7 @@
 // Balance numbers. Everything that tunes the game is here or in catalog.js.
 // Units: metres, kilograms, °C, m/s, mm of water, kWh, and US dollars as the internal currency.
 // Shown on the start screen and in Settings. Raise the number and the date with every update.
-export const VERSION = 'v39', VERSION_DATE = '2027-01-01';
+export const VERSION = 'v40', VERSION_DATE = '2027-01-01';
 export const CFG = {
   tickMin: 5,                 // one engine step is five game minutes
   site: 5120, grid: 257, cell: 20, parcels: 8,
@@ -10,7 +10,7 @@ export const CFG = {
   meltPerDegDay: 4.2,         // mm of water per °C per day
   taxRate: .22, insuranceRate: .006, loanRate: .055, loanLimitShare: .6, depYears: { run: 25, road: 30, land: 0 },
   fuelPrice: 1.5, waterPrice: 1.1,
-  walkRadius: 260, snap: 75,  // metres: how far people walk; how close trails must be to join
+  walkRadius: 260, snap: 75, near: 200,  // metres: how far people walk; how close trails must be to join; how far skiers cross to the next slope or lift
   capital: { easy: 90e6, normal: 55e6, hard: 32e6, sandbox: 1e9 },
   demand: { easy: 1.25, normal: 1, hard: .85 }, cost: { easy: .9, normal: 1, hard: 1.12 },
   buildTime: { career: .35, sandbox: 0, realism: 1 },

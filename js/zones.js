@@ -59,7 +59,7 @@ export function zonePlan(S, R, raw) {
 /** Opens and closes the areas. Safety comes first and the player cannot switch it off. st = what the engine knows this hour. */
 export function zoneStatus(S, R, h, c) {
   for (const z of R.zones || []) { const st = z._st, fx = R._fx, av = st.steep > .1 || st.level >= 3;
-    z._hold = fx.close === 'all' ? 'safety' : av && fx.shut.av || av && c.snow > (S.tech.avalanche ? 5 : 2.2) ? 'avalanche' : fx.shut.steep && st.level >= 2 ? 'fog' : fx.shut.top && st.hi > c.high ? 'safety' : z.closed ? 'you' : !R.open ? 'resort' : c.patrol ? 'patrol' : '';
+    z._hold = fx.close === 'all' ? 'safety' : av && fx.shut.av && zoneDepth(R, z) >= 20 || av && c.snow > (S.tech.avalanche ? 5 : 2.2) ? 'avalanche' : fx.shut.steep && st.level >= 2 ? 'fog' : fx.shut.top && st.hi > c.high ? 'safety' : z.closed ? 'you' : !R.open ? 'resort' : c.patrol ? 'patrol' : '';
     z._d = zoneDepth(R, z); z.stop = z._hold || (z._d < 30 ? 'snow' : !z._by.some(q => !(q.ready > 0) && !SHUT.includes(q._hold)) ? 'unreach' : h < R.hours.open || h >= R.hours.close ? 'dark' : ''); }
 }
 /** What an open area is worth to skiers, as kilometres of run. Deep snow counts more. */
