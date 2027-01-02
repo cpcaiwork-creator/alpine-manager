@@ -20,18 +20,36 @@ const STEPS = [
   { t: () => L('You can ski here yourself: close this page and tap the skier. Or press Next.', '你也可以親自滑雪！關閉頁面，點一下滑雪的圖示。不想滑就按下一步。'), at: ['#views [data-a="ski"]', '#panel [data-a="close"]'], done: A => A.ski || A.skied },
   { t: A => L(`That is all you need. Save some money for slow months, then add more lifts, runs and hotels. ${A.on ? 'Your friends are under More.' : 'Loans and the stock market are under Finance.'} Have fun!`, `這樣就學會了！留一些錢度過淡季，再慢慢增加纜車、雪道和飯店。${A.on ? '好友在「更多」裡。' : '貸款和股市在「財務」裡。'}祝你玩得開心！`), at: [], end: 1 },
 ];
-export const begin = A => { A.S.guide = { i: 0 }; A.skied = false; };
+const page = (id, en, zh) => ({ t: () => L(en, zh), at: A => A.page === id ? [] : nav(id) });
+/** For a resort that is already running: the same subjects as a tour. Nothing is passed over, the player goes on with Next. */
+const TOUR = [
+  page('world', 'This is the world map. Here you choose a mountain and buy land, also for your next resort.', '這是世界地圖。在這裡選山、買土地，想開下一座度假村也是從這裡開始。'),
+  page('lifts', 'Lifts bring guests up the mountain. Add new ones here, and replace old ones with faster ones.', '纜車把遊客送上山。在這裡可以蓋新纜車，也可以把舊的換成更快的。'),
+  page('runs', 'These are your ski runs. Choose a lift and a difficulty, and the game finds the way down.', '這裡是你的雪道。選一座纜車和難度，遊戲就會幫你規劃路線。'),
+  page('build', 'Hotels, restaurants, parking and fun for guests are all here. Guests from far away need a bed.', '飯店、餐廳、停車場和各種設施都在這裡。遠道而來的遊客需要住宿。'),
+  page('snow', 'Groomers keep the slopes smooth at night, and snow guns help when there is not enough snow.', '壓雪車會在晚上把雪道壓平，雪不夠時可以用造雪砲。'),
+  page('prices', 'Here are all your prices. With automatic prices, the game sets them for you.', '這裡有所有價格。打開自動定價，遊戲就會幫你調整。'),
+  { t: A => A.on ? L('In a shared world the time runs at the same speed for everybody, and it cannot be paused.', '在共同世界裡，大家的時間速度都一樣，也不能暫停。') : L('Here you pause the game or make the time run faster.', '在這裡可以暫停，或讓時間走快一點。'), at: A => A.on ? [] : ['#clock [data-a="spd:80"]'] },
+  page('resort', 'On this page you see visitors, satisfaction and profit. If something is wrong, it is listed here. Tap it to see where it is.', '這一頁可以看到遊客數、滿意度和獲利。有問題時也會列在這裡，點一下就能看到位置。'),
+  STEPS[10], STEPS[11],
+];
+const steps = g => g.tour ? TOUR : STEPS, running = A => !!A.R && A.R.lifts.length > 0;
+/** The guide of a new company. from = the step that counts as number 1. */
+export const first = () => ({ i: 0, from: 0 });
+export const begin = A => { A.S.guide = running(A) ? { i: 0, from: 0, tour: 1 } : { i: 0, from: null }; A.skied = false; };
 export function stop(A) { if (A.S) A.S.guide = null; store(l => l.setItem(KEY, '1')); draw(A); }
-export const next = A => { const g = A.S.guide; if (!g) return; if (g.i >= STEPS.length - 1) stop(A); else { g.i++; draw(A); } };
+export const next = A => { const g = A.S.guide; if (!g) return; if (g.i >= steps(g).length - 1) stop(A); else { g.i++; draw(A); } };
 const seen = s => { for (const q of document.querySelectorAll(s)) { const r = q.getBoundingClientRect(); if (r.width > 4 && r.height > 4 && getComputedStyle(q).visibility !== 'hidden' && !q.closest('[hidden]')) return q; } return null; };
 let last = '', lastKey = '';
 /** Called a few times a second. */
 export function draw(A) {
   let el = document.getElementById('guide'), ring = document.getElementById('ring'); const S = A.S, g = S && S.guide; if (!g || A.ski || A.visit || A.catch || S.over) { if (A.ski) A.skied = true; if (el) { el.hidden = ring.hidden = true; document.body.classList.remove('guided'); } return; }
   if (!el) { el = document.createElement('section'); el.id = 'guide'; el.setAttribute('aria-live', 'polite'); ring = document.createElement('div'); ring.id = 'ring'; document.body.append(ring, el); }
-  if (!S.resorts.length) g.i = A.site && A.site.geo.land ? A.site.R ? 2 : 1 : 0; else { if (g.i < 3) g.i = 3; while (g.i < STEPS.length - 1 && STEPS[g.i].done && STEPS[g.i].done(A)) g.i++; }
-  const s = STEPS[g.i], busy = A.tool && S.resorts.length && s.tool !== A.tool.t, text = busy ? L('Done. Press Cancel to stop building.', '完成了，按「取消」結束建造。') : s.t(A), at = busy ? ['#tool [data-a="cancel"]'] : (typeof s.at === 'function' ? s.at(A) : s.at).filter(k => !A.tool || k.startsWith('#tool')), help = !busy && s.help && (!s.help[2] || s.help[2](A)) ? s.help : null;
-  const btn = (t, a, c = '') => `<button class="btn ${c}" data-a="guide:${a}">${t}</button>`, h = `<small>${L('Guide', '新手教學')} ${g.i + 1} / ${STEPS.length}</small><p>${text}</p><div class="act">${help ? btn(help[1](), help[0], 'main') : ''}${s.end ? btn(L('Start playing', '開始玩'), 'stop', 'main') : g.i < 3 || busy ? '' : btn(L('Next', '下一步'), 'next')}${s.end ? '' : btn(L('End guide', '結束教學'), 'stop', 'plain')}</div>`;
+  if (g.from === undefined) { if (A.R && A.R.lifts.length > 3) Object.assign(g, { i: 0, tour: 1 }); g.from = 0; } // v53 passed over everything in a big resort
+  const list = steps(g); if (g.tour) { if (list[g.i].done && list[g.i].done(A)) g.i++; } else if (!S.resorts.length) g.i = A.site && A.site.geo.land ? A.site.R ? 2 : 1 : 0; else { if (g.i < 3) g.i = 3; while (g.i < STEPS.length - 1 && STEPS[g.i].done && STEPS[g.i].done(A)) g.i++; }
+  if (g.from === null) g.from = g.i; if (g.i < g.from) g.from = g.i;
+  const s = list[g.i], busy = !g.tour && A.tool && S.resorts.length && s.tool !== A.tool.t, text = busy ? L('Done. Press Cancel to stop building.', '完成了，按「取消」結束建造。') : s.t(A), at = busy ? ['#tool [data-a="cancel"]'] : (typeof s.at === 'function' ? s.at(A) : s.at).filter(k => !A.tool || k.startsWith('#tool')), help = !busy && s.help && (!s.help[2] || s.help[2](A)) ? s.help : null;
+  const btn = (t, a, c = '') => `<button class="btn ${c}" data-a="guide:${a}">${t}</button>`, h = `<small>${L('Guide', '新手教學')} ${g.i - g.from + 1} / ${list.length - g.from}</small><p>${text}</p><div class="act">${help ? btn(help[1](), help[0], 'main') : ''}${s.end ? btn(L('Start playing', '開始玩'), 'stop', 'main') : !g.tour && g.i < 3 || busy ? '' : btn(L('Next', '下一步'), 'next')}${s.end ? '' : btn(L('End guide', '結束教學'), 'stop', 'plain')}</div>`;
   if (h !== last || !el.innerHTML) el.innerHTML = last = h; el.hidden = false; document.body.classList.add('guided'); document.documentElement.style.setProperty('--gh', el.offsetHeight + 10 + 'px');
   let q = null, sel = ''; for (const k of at) if (q = seen(k)) { sel = k; break; } if (!q) { ring.hidden = true; lastKey = ''; return; }
   const box = q.closest('.body, .tabs, #nav, #menu'); if (lastKey !== g.i + sel) { lastKey = g.i + sel; if (box) q.scrollIntoView({ block: 'center', inline: 'center' }); } const r = q.getBoundingClientRect(), b = q.closest('.body'), v = b && b.getBoundingClientRect(); ring.hidden = !!v && (r.bottom < v.top + 8 || r.top > v.bottom - 8); ring.style.cssText = `left:${r.left - 5}px;top:${r.top - 5}px;width:${r.width + 10}px;height:${r.height + 10}px`;
