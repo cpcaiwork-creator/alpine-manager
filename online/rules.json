@@ -38,6 +38,12 @@
         ".write": "auth != null && ((!data.exists() && newData.child('from').val() === auth.uid && auth.uid !== $u && data.parent().parent().parent().child('players/' + auth.uid).exists() && data.parent().parent().parent().child('players/' + $u).exists()) || (auth.uid === $u && data.exists() && !newData.exists()))",
         ".validate": "newData.hasChildren(['from', 'k', 'v', 'at']) && newData.child('at').val() === now",
         "from": { ".validate": "newData.isString()" }, "k": { ".validate": "newData.val() === 'ticket'" }, "v": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 5000" }, "r": { ".validate": "newData.isString() && newData.val().length <= 60" }, "at": { ".validate": "newData.isNumber()" }, "$other": { ".validate": false } } } },
+      "caps": { "$u": { ".write": "auth != null && auth.uid === $u && !newData.exists()", "$c": {
+        ".write": "auth != null && data.parent().parent().parent().child('players/' + auth.uid).exists() && ((auth.uid === $u && !data.exists() && newData.child('s').val() === 0 && !newData.hasChild('b')) || (auth.uid !== $u && data.exists() && newData.exists() && newData.child('s').val() > data.child('s').val() && newData.child('b/' + auth.uid).val() - (data.child('b/' + auth.uid).exists() ? data.child('b/' + auth.uid).val() : 0) === newData.child('s').val() - data.child('s').val()))",
+        ".validate": "newData.hasChildren(['i', 'd', 'end', 'n', 'p', 'w', 's']) && newData.child('s').val() <= newData.child('n').val()",
+        "i": { ".validate": "!data.exists() || newData.val() === data.val()" }, "d": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())" }, "end": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())" },
+        "n": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())" }, "p": { ".validate": "newData.isNumber() && newData.val() > 0 && (!data.exists() || newData.val() === data.val())" }, "w": { ".validate": "newData.val().matches(/^(build|debt|cash)$/)" }, "s": { ".validate": "newData.isNumber()" },
+        "b": { "$b": { ".validate": "newData.isNumber() && ($b === auth.uid || newData.val() === data.val())" } }, "$other": { ".validate": false } } } },
       "market": { "$u": { ".write": "auth != null && auth.uid === $u && data.parent().parent().child('players/' + $u).exists()", ".validate": "newData.isString() && newData.val().length < 200000" } },
       "$other": { ".validate": false }
     } }

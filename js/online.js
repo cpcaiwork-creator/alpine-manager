@@ -34,12 +34,13 @@ export async function join(code, player) {
 export const claimKey = g => g.site ? 's_' + g.site : `c_${Math.round((g.lat + 90) * 20)}_${Math.round((g.lon + 180) * 20)}`;
 const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (((a.lon - b.lon + 540) % 360) - 180) * 111.2 * Math.cos(a.lat * Math.PI / 180));
 export class World {
-  constructor(id, on) { this.id = id; this.on = on; this.players = {}; this.resorts = {}; this.online = {}; this.mail = []; this.clock = null; this.top = 0; this.stops = []; this.lastSave = 0; this.dead = false; this.busy = null; this.peers = null; this.pv = 0; this.raw = {}; }
+  constructor(id, on) { this.id = id; this.on = on; this.players = {}; this.resorts = {}; this.online = {}; this.mail = []; this.clock = null; this.top = 0; this.stops = []; this.lastSave = 0; this.dead = false; this.busy = null; this.peers = null; this.pv = 0; this.raw = {}; this.caps = null; }
+  get self() { return me.id; }
   p(s = '') { return r(`worlds/${this.id}${s ? '/' + s : ''}`); }
   async enter() {
     this.info = (await F.get(this.p('info'))).val(); if (!this.info) throw fail('code'); await F.set(this.p(`players/${me.id}/dev`), dev);
     const listen = (path, f) => new Promise((ok, no) => { let first = true; this.stops.push(F.onValue(this.p(path), s => { f(s.val()); if (first) { first = false; ok(); } else this.on('change'); }, no)); });
-    await Promise.all([listen('players', v => { this.players = v || {}; const m = this.players[me.id]; if (m && m.dev !== dev && !this.dead) { this.dead = true; this.on('moved'); } }), listen('resorts', v => { this.resorts = v || {}; }), listen('online', v => { this.online = v || {}; }), listen('clock', v => { this.clock = v; }), listen('market', v => this.hear(v || {})), listen(`inbox/${me.id}`, v => { this.mail = Object.entries(v || {}).map(([id, m]) => ({ id, ...m })); })]);
+    await Promise.all([listen('players', v => { this.players = v || {}; const m = this.players[me.id]; if (m && m.dev !== dev && !this.dead) { this.dead = true; this.on('moved'); } }), listen('resorts', v => { this.resorts = v || {}; }), listen('online', v => { this.online = v || {}; }), listen('clock', v => { this.clock = v; }), listen('market', v => this.hear(v || {})), listen('caps', v => { this.caps = v || {}; this.pv++; }), listen(`inbox/${me.id}`, v => { this.mail = Object.entries(v || {}).map(([id, m]) => ({ id, ...m })); })]);
     this.stops.push(F.onValue(r('.info/connected'), s => { this.live = s.val() === true; if (this.live && !this.dead) { const c = this.p(`online/${me.id}/${dev}`); F.onDisconnect(c).remove(); if (!document.hidden) F.set(c, true).catch(() => { }); } this.on('change'); }));
     await this.beat(true); this.timer = setInterval(() => { if (!document.hidden && !this.dead) this.beat(); }, 3000);
     this.seen = () => { if (this.dead) return; const c = this.p(`online/${me.id}/${dev}`); (document.hidden ? F.remove(c) : F.set(c, true)).catch(() => { }); if (!document.hidden) this.beat(); }; document.addEventListener('visibilitychange', this.seen);
@@ -47,7 +48,11 @@ export class World {
   /** Listings, orders and holdings of the other players, read only where something changed. */
   hear(v) { const o = {}; for (const u in v) if (u !== me.id && typeof v[u] === 'string') { const q = this.raw[u]; this.raw[u] = q && q[0] === v[u] ? q : [v[u], EX.parse(v[u])]; if (this.raw[u][1]) o[u] = this.raw[u][1]; } this.peers = o; this.pv++; }
   /** Sent on its own, so that saving the company never depends on it. */
-  async tell(S) { const s = EX.share(S); if (s === this.told || s.length > 190000) return; try { await F.set(this.p(`market/${me.id}`), s); this.told = s; this.shut = false; } catch (e) { this.shut = true; } }
+  async tell(S) { await this.offer(S); const s = EX.share(S); if (s === this.told || s.length > 190000) return; try { await F.set(this.p(`market/${me.id}`), s); this.told = s; this.shut = false; } catch (e) { this.shut = true; } }
+  /** Shows the player's open capital increase to the others. Called after saving, so that friends never pay for one that got lost. */
+  async offer(S) { const k = S.ex && S.ex.cap, l = (this.caps || {})[me.id] || {}; if (!k || l[k.id]) return; try { await F.set(this.p(`caps/${me.id}/${k.id}`), { i: k.i, d: k.d, end: k.end, n: k.n, p: k.p, w: k.w, s: 0 }); } catch (e) { this.shut = true; } }
+  /** Takes n new shares of a friend's company. The first one gets them: if somebody was quicker, nothing happens. */
+  async invest(u, id, n) { const t = await F.runTransaction(this.p(`caps/${u}/${id}`), q => { if (!q) return q; if (!(n > 0) || q.s + n > q.n) return; const b = q.b || {}; return { ...q, s: q.s + n, b: { ...b, [me.id]: (b[me.id] || 0) + n } }; }, { applyLocally: false }); return t.committed && t.snapshot.exists(); }
   /** The shared calendar moves on only while somebody is playing: players confirm it every few seconds, and without that it stops by itself after 25 seconds. */
   async beat(first) { const c = this.clock; if (!first && c && now() - c.at < BEAT + Math.random() * 3000) return; if (this.beating) return; this.beating = true; try { await F.runTransaction(this.p('clock'), q => q ? { t: Math.floor(q.t + Math.max(0, Math.min(now() - q.at, GAP)) * RATE), at: F.serverTimestamp() } : { t: START, at: F.serverTimestamp() }, { applyLocally: false }); } catch (e) { } this.beating = false; }
   time() { const c = this.clock; if (!c) return this.top; this.top = Math.max(this.top, c.t + Math.max(0, Math.min(now() - c.at, GAP)) * RATE); return this.top; }
@@ -72,6 +77,6 @@ export class World {
   async visit(k) { const s = (await F.get(this.p(`views/${k}`))).val(); if (!s) throw fail('empty'); return JSON.parse(await unzip(s)); }
   async pay(u, v, name) { await F.set(F.push(this.p(`inbox/${u}`)), { from: me.id, k: 'ticket', v, r: name.slice(0, 40), at: F.serverTimestamp() }); }
   /** After a bankruptcy: gives the mountains back, so that the player can begin again. */
-  async reset() { const up = { [`saves/${me.id}/${this.id}`]: null }; for (const [k, q] of Object.entries(this.resorts)) if (q.u === me.id) { up[`worlds/${this.id}/views/${k}`] = null; up[`worlds/${this.id}/resorts/${k}`] = null; } if (this.busy) await this.busy; await F.update(r(''), up); this.told = ''; await F.remove(this.p(`market/${me.id}`)).catch(() => { }); }
+  async reset() { const up = { [`saves/${me.id}/${this.id}`]: null }; for (const [k, q] of Object.entries(this.resorts)) if (q.u === me.id) { up[`worlds/${this.id}/views/${k}`] = null; up[`worlds/${this.id}/resorts/${k}`] = null; } if (this.busy) await this.busy; await F.update(r(''), up); this.told = ''; await F.remove(this.p(`market/${me.id}`)).catch(() => { }); await F.remove(this.p(`caps/${me.id}`)).catch(() => { }); }
   async leave() { if (this.busy) await this.busy; clearInterval(this.timer); document.removeEventListener('visibilitychange', this.seen); for (const f of this.stops) f(); this.stops = []; if (!this.dead) F.remove(this.p(`online/${me.id}/${dev}`)).catch(() => { }); this.dead = true; }
 }

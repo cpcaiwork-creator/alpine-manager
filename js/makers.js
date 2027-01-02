@@ -52,7 +52,7 @@ export const makerOf = k => k === 'works' ? WORKS : MAKERS.findIndex(m => k in m
 /** What one typical unit costs, without building work. */
 export const unitPrice = (m, k) => GEAR[k] ? GEAR[k].cost : LIFTS[k].base * .72 + LIFTS[k].perM * .55 * clamp(m.len, LIFTS[k].min, LIFTS[k].max);
 /** First day with a recorded price, counted from 1 January 2026: three years of history before the earliest game. */
-export const D0 = -1095; const WARM = 540, TAX = .24, COGS = .58, FIX = .235, RD = .045, DEPOSIT = .3, KEEP = 900;
+export const D0 = -1095; const RAISE = 365, WARM = 540, TAX = .24, COGS = .58, FIX = .235, RD = .045, DEPOSIT = .3, KEEP = 900;
 const doy = d => ((d % 365.25) + 365.25) % 365.25, soft = v => Math.tanh(v);
 const poisson = (r, l) => { if (l > 30) return Math.max(0, Math.round(l + Math.sqrt(l) * r.norm())); let k = 0, p = Math.exp(-l), s = p, u = r.next(); while (u > s && k < 90) { k++; p *= l / k; s += p; } return k; };
 export class Industry {
@@ -60,7 +60,7 @@ export class Industry {
   constructor(seed, orders) {
     this.seed = seed; this.day = D0 - WARM - 1; this.mood = 0; this.cyc = 0; this.geo = Object.fromEntries(Object.entries(REGIONS).map(([k, r]) => [k, { lat: r.lat, lon: r.lon }])); this.win = { eu: 0, na: 0, as: 0, so: 0 }; this.now = { eu: 0, na: 0, as: 0, so: 0 }; this.news = []; this.ph = [0, 1, 2].map(i => new Rng(hash(seed, 'cyc', i)).range(0, 6.2832));
     this.in = new Map(); this.out = new Map(); this.off = new Map(); for (const o of orders) { this.add(o); if (o.d === undefined && o.x !== undefined) this.put('off', o.x, o); }
-    this.c = MAKERS.map((m, i) => { const rev = m.rev || sum(Object.entries(m.u), ([k, u]) => u * unitPrice(m, k)), e = rev / 365; return { m, i, base: rev, E: e, cash: rev * .25, plant: rev * .5, debt: rev * .15, owed: 0, back: 0, due: [], mood: 0, s: 0, ttmR: rev, ttmN: rev * .06, R: [], N: [], O: [], px: [], dv: [], rep: [], q: null, units: 0, mine: 0, mo: 0, run: 0, shares: 0, ord90: rev / 365 * 90, sold: {} }; });
+    this.c = MAKERS.map((m, i) => { const rev = m.rev || sum(Object.entries(m.u), ([k, u]) => u * unitPrice(m, k)), e = rev / 365; return { m, i, base: rev, E: e, cash: rev * .25, plant: rev * .5, debt: rev * .15, owed: 0, back: 0, due: [], mood: 0, s: 0, ttmR: rev, ttmN: rev * .06, R: [], N: [], O: [], px: [], dv: [], rep: [], q: null, units: 0, mine: 0, mo: 0, run: 0, shares: 0, s0: 0, f: 1, ci: [], ord90: rev / 365 * 90, sold: {} }; });
   }
   put(w, d, o) { const m = this[w]; if (!m.has(d)) m.set(d, []); m.get(d).push(o); }
   add(o) { this.put('in', o.t, o); if (o.d !== undefined) this.put('out', o.d, o); }
@@ -96,8 +96,14 @@ export class Industry {
     q.rev += rev + keep; q.cogs += cogs; q.fix += fix; q.rd += rd; q.dep += dep; q.int += int; q.tax += tax; q.ni += ni; q.ord += ord;
     // What the company is worth: part its own assets, part its yearly profit, part the orders that will become profit.
     const book = c.cash + c.plant - c.debt - c.owed, yrO = m.rev ? c.run + c.mo : c.ord90 * 4 * .35 + sum(c.O.slice(-365)) / Math.min(365, L) * 365 * .65, norm = c.E * 365 * .068, soon = norm + (yrO - c.ttmR) * .09, earn = .3 * c.ttmN + .35 * norm + .35 * soon, pe = 13.5 * Math.exp(.16 * this.cyc + .5 * clamp(c.s, -.5, .5)), fair = Math.max(.3 * book, .35 * book + .65 * Math.max(0, earn) * pe); c.fair = c.fair === undefined ? fair : c.fair + (fair - c.fair) * .03; c.book = book; c.mood = c.mood * .97 + .0125 * r.norm();
-    if (d < D0) return; if (!c.shares) c.shares = Math.max(1000, Math.round(c.fair / m.p0 / 1000) * 1000); c.px.push(Math.max(.05, c.fair / c.shares * Math.exp(this.mood + c.mood)));
-    if (qday) { const pay = c.ttmN > 0 && c.cash > low * 1.5 ? Math.min(c.ttmN * .1, (c.cash - low) * .6) : 0; if (pay) { c.cash -= pay; c.dv.push([d, pay / c.shares]); } const prev = c.rep[c.rep.length - 4]; c.rep.push({ d, y: new Date(D - 864e5).getUTCFullYear(), q: Math.floor(new Date(D - 864e5).getUTCMonth() / 3) + 1, ...q, pay, cash: c.cash, plant: c.plant, debt: c.debt, owed: c.back * DEPOSIT, back: c.back }); if (prev) this.say(d, 'report', c.i, { ni: q.ni, rev: q.rev, was: prev.rev }); c.q = null; }
+    if (d < D0) return; if (!c.shares) c.shares = c.s0 = Math.max(1000, Math.round(c.fair / m.p0 / 1000) * 1000); c.px.push(Math.max(.05, c.fair / c.s0 * c.f * Math.exp(this.mood + c.mood))); if (d >= RAISE) this.raise(c, d, first);
+    if (qday) { const pay = c.ttmN > 0 && c.cash > low * 1.5 ? Math.min(c.ttmN * .1, (c.cash - low) * .6) : 0; if (pay) { c.cash -= pay; c.dv.push([d, pay / c.s0 * c.f]); } const prev = c.rep[c.rep.length - 4]; c.rep.push({ d, y: new Date(D - 864e5).getUTCFullYear(), q: Math.floor(new Date(D - 864e5).getUTCMonth() / 3) + 1, ...q, pay, cash: c.cash, plant: c.plant, debt: c.debt, owed: c.back * DEPOSIT, back: c.back }); if (prev) this.say(d, 'report', c.i, { ni: q.ni, rev: q.rev, was: prev.rev }); c.q = null; }
+  }
+  /** Every few years a company needs more capital: new shares, offered for 30 days below the market price to those who already own some. It has its own dice, so that nothing else in the market changes. The price a share loses at the end is exactly what the cheaper new shares take from it. */
+  raise(c, d, first) {
+    const q = c.ci[c.ci.length - 1], now = c.px[c.px.length - 1]; if (q && d === q.end) { c.f *= Math.min(1, (1 + q.r * q.p / now) / (1 + q.r)); c.shares += q.n; }
+    if (!first || q && d - q.d < 1000) return; const r = new Rng(hash(this.seed, 'raise', c.m.id, d)), debt = c.debt > c.E * 365 * .12; if (r.next() > (debt ? .03 : .014)) return;
+    const part = .08 + .08 * r.next(), o = { d, end: d + 30, r: part, n: Math.round(c.shares * part), p: now * (.92 - .07 * r.next()), why: debt ? 'debt' : 'grow' }; c.ci.push(o); this.say(d, 'raise', c.i, o);
   }
   say(d, k, i, x) { const l = this.news; l.push({ d, k, i, x }); if (l.length > 2600) l.splice(0, 600); }
   price(i, d = this.day) { const p = this.c[i].px; return p[clamp(d - D0, 0, p.length - 1)]; }
