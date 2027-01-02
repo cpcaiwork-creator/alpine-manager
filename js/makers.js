@@ -36,9 +36,10 @@ export const MAKERS = [
     ['FNDV', 'Fondavia', '#c9a227', 'food', ['Italy', '義大利'], ['Turin', '杜林'], 1987, [.75, .1, .1, .05], 56e6, [.45, 30], .18, .2, 15, ['Restaurants halfway down the slope.', '開在雪道旁的餐廳。'], ['Restaurants', '餐廳']],
     ['VANN', 'Vannheim Energy', '#0f8a8a', 'energy', ['Norway', '挪威'], ['Bergen', '卑爾根'], 1919, [.9, .05, .05, 0], 430e6, [.3, 20], .06, .14, 82, ['Electricity from mountain rivers. Snow fills its lakes.', '用山區河流發電，積雪就是它的水源。'], ['Hydropower', '水力發電']],
     ['NLOD', 'Northlode Fuel', '#4d4d4d', 'energy', ['Canada', '加拿大'], ['Edmonton', '艾德蒙頓'], 1974, [.15, .7, .1, .05], 360e6, [.22, 15], .3, .06, 31, ['Fuel for groomers, buses and heating.', '供應壓雪車、巴士與暖氣的燃料。'], ['Fuel', '燃料']],
-    ['STGR', 'Steingrat', '#8a8f98', 'build', ['Austria', '奧地利'], ['Graz', '格拉茲'], 1953, [.6, .18, .15, .07], 175e6, [.6, 200], .3, .1, 44, ['Builds hotels, slopes and lift stations. It also does your building work.', '建造飯店、雪道與纜車站，你的工程也由它施工。'], ['Construction in the mountains', '山區工程']],
+    ['STGR', 'Steingrat', '#8a8f98', 'build', ['Austria', '奧地利'], ['Graz', '格拉茲'], 1953, [.6, .18, .15, .07], 175e6, [.6, 200], .3, .1, 44, ['Builds ski slopes and lift stations. It also builds yours.', '建造雪道與纜車站，你的雪道和纜車也由它施工。'], ['Slopes and lift stations', '雪道與纜車工程']],
     ['TRNO', 'Turnio', '#b0413e', 'tech', ['Switzerland', '瑞士'], ['Zurich', '蘇黎世'], 2004, [.45, .3, .2, .05], 48e6, [.25, 320], .24, .1, 62, ['Lift tickets, gates and resort software.', '票務、閘門與雪場軟體。'], ['Ticket gates and software', '閘門與軟體']],
     ['ALTV', 'Altivor', '#33507a', 'tech', ['Canada', '加拿大'], ['Montreal', '蒙特婁'], 1936, [.35, .5, .1, .05], 190e6, [.15, 350], .08, -.16, 53, ['Insurance for resorts and skiers. Heavy snow costs it money.', '替雪場與滑雪者提供保險，大雪會讓它多賠錢。'], ['Insurance', '保險']],
+    ['TAVO', 'Tavolden', '#b5651d', 'build', ['Norway', '挪威'], ['Trondheim', '特隆赫姆'], 1968, [.5, .22, .22, .06], 240e6, [.45, 190], .26, .06, 37, ['Builds hotels, restaurants, roads and every other building. It also builds yours.', '建造飯店、餐廳、道路與其他建築，你的建築也由它施工。'], ['Hotels, buildings and roads', '飯店、建築與道路']],
   ].map(([id, name, col, ind, from, hq, y, x, rev, sea, cyc, snow, p0, about, make]) => ({ id, name, col, ind, from, hq, y, mix: { eu: x[0], na: x[1], as: x[2], so: x[3] }, u: {}, rev, sea, cyc, snow, p0, about, make })),
 ];
 /** Things that happen to these companies now and then. Each really changes their business for a while: [effect, English, Chinese]. */
@@ -48,7 +49,8 @@ export const HAPPEN = {
   build: [[.12, 'wins a large contract', '拿下大型工程'], [-.12, 'has a large project delayed', '大型工程延誤']], tech: [[.11, 'wins many new customers', '贏得許多新客戶'], [-.11, 'loses a large customer', '失去一位大客戶']],
 };
 export const IND = { lift: ['Lift makers', '纜車製造'], snow: ['Snowmaking', '造雪設備'], groom: ['Groomers', '壓雪車'], gear: ['Ski gear', '滑雪用品'], travel: ['Travel', '旅遊交通'], group: ['Resort groups', '度假村集團'], food: ['Food', '餐飲'], energy: ['Energy', '能源'], build: ['Construction', '營造'], tech: ['Services', '服務'], resort: ['Ski resorts', '滑雪度假村'] };
-export const makerOf = k => k === 'works' ? WORKS : MAKERS.findIndex(m => k in m.u); const WORKS = MAKERS.findIndex(m => m.ind === 'build');
+/** Building work has two companies: works = slopes and lifts, house = all other buildings and roads. */
+const WORK = { works: MAKERS.findIndex(m => m.id === 'STGR'), house: MAKERS.findIndex(m => m.id === 'TAVO') }; export const isWork = k => k in WORK; export const makerOf = k => isWork(k) ? WORK[k] : MAKERS.findIndex(m => k in m.u);
 /** What one typical unit costs, without building work. */
 export const unitPrice = (m, k) => GEAR[k] ? GEAR[k].cost : LIFTS[k].base * .72 + LIFTS[k].perM * .55 * clamp(m.len, LIFTS[k].min, LIFTS[k].max);
 /** First day with a recorded price, counted from 1 January 2026: three years of history before the earliest game. */

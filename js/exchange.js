@@ -24,8 +24,8 @@ function handOver(S, o) { o.d = Math.max(o.t, today(S)); if (S._mk) { if (o.d > 
 export function unorder(S, R, a) { const E = ex(S), n = E.o.length; E.o = E.o.filter(q => !(q.a === a && q.r === R.id)); if (E.o.length < n) S._mk = null; }
 /** Torn down before it was finished: the maker keeps the deposit. Returns a way back for undo. */
 export function cancel(S, R, a) { const l = []; let o; while (o = open(S, R, a)) { o.x = Math.max(o.t, today(S) + 1); l.push(o); } if (l.length) S._mk = null; return () => { for (const q of l) delete q.x; if (l.length) S._mk = null; }; }
-/** Large building work goes to the listed construction company. */
-export const works = (S, R, v, a) => { if (v >= EX.works) order(S, R, 'works', 1, v, a); };
+/** Large building work goes to the listed construction companies: one for slopes and lifts, one for everything else. */
+export const works = (S, R, v, a, k = 'works') => { if (v >= EX.works) order(S, R, k, 1, v, a); };
 /* ---------- the market ---------- */
 /** All makers up to today. Worked out only when somebody looks at the market or owns shares. */
 export function market(S) {
@@ -115,7 +115,7 @@ function capEnd(S) {
 /** Money that went into the plan so far, over the whole life of the company. */
 const spent = (S, w) => w === 'debt' ? -S.loan : -sum(['build', 'land', 'equip', 'acquire', 'refund'], c => S.totals[c] || 0);
 export const vowDone = (S, q) => clamp((spent(S, q.w) - q.b) / q.v);
-function promises(S, d) { const E = S.ex; if (!E.vows || !E.vows.length) return; E.vows = E.vows.filter(q => { const ok = vowDone(S, q) >= 1 || q.w === 'debt' && S.loan <= 0; if (!ok && d < q.end) return true; E.trust = ok ? Math.min(1, (E.trust ?? 1) + .15) : Math.max(.4, (E.trust ?? 1) * .75); if (!ok && E.ipo) E.ipo.m -= .05; if (E.ipo) news(S, ok ? 'kept' : 'broke', {}); tell(S, { k: ok ? 'kept' : 'broke' }); return false; }); }
+function promises(S, d) { const E = S.ex; if (!E.vows || !E.vows.length) return; E.vows = E.vows.filter(q => { const ok = vowDone(S, q) > .999 || q.w === 'debt' && S.loan <= 0; if (!ok && d < q.end) return true; E.trust = ok ? Math.min(1, (E.trust ?? 1) + .15) : Math.max(.4, (E.trust ?? 1) * .75); if (!ok && E.ipo) E.ipo.m -= .05; if (E.ipo) news(S, ok ? 'kept' : 'broke', {}); tell(S, { k: ok ? 'kept' : 'broke' }); return false; }); }
 /** Short messages for the screen. */
 const tell = (S, x) => { (S._say = S._say || []).push(x); };
 /* Friends: every open capital increase has a place in the shared world, caps/$owner/$id = { i, d, end, n, p, w, s: shares taken, b: { friend: shares } }. The friend's device adds to it, and both sides then book what they have not booked yet. So nothing is lost or paid twice, whoever is away. */
