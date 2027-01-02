@@ -113,3 +113,7 @@ body.visiting :is(#hud,#clock,#nav,#panel,#tool,#menu),body.skiing #visit{displa
 .lg2.dk{color:#101D2B;box-shadow:inset 0 0 0 1px var(--line)}.kpis.three{margin-top:18px;grid-template-columns:repeat(3,1fr)}@media(max-width:600px){.kpis.three{grid-template-columns:1fr 1fr}}
 .decs .low{color:var(--ink)}.decs .low b,.decs .low em{color:var(--soft)}.decs .lk2{grid-row:3!important;color:var(--bad)!important;font-weight:600}.dhelp{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:12px 14px}.dhelp p{margin:4px 0 8px;color:var(--soft)}
 .tabs.xf button{flex:0 1 auto;padding:4px 12px}
+
+#guide{position:fixed;left:204px;top:66px;width:320px;z-index:4;background:var(--navy);color:#fff;border-radius:12px;box-shadow:var(--sh);padding:12px 14px}#guide small{color:var(--ice)}#guide p{margin:4px 0 10px;line-height:1.5}#guide .act{margin:0;display:flex;gap:8px;flex-wrap:wrap}#guide .btn{min-height:38px;padding:0 14px;background:#ffffff1f;color:#fff;flex:0 1 auto;width:auto}#guide .btn.main{background:#c5a46d;color:#14212c}#guide .btn.plain{background:none;color:#c8d3db;margin-left:auto;padding:0 6px}
+#ring{position:fixed;z-index:9;pointer-events:none;border:3px solid #e0a93f;border-radius:12px;box-shadow:0 0 0 4px #e0a93f55;animation:ring 1.3s ease-in-out infinite}@keyframes ring{50%{box-shadow:0 0 0 11px #e0a93f22}}@media(prefers-reduced-motion:reduce){#ring{animation:none}}
+body.guided #toast{margin-top:var(--gh,0)}@media(max-width:1080px){#guide{left:78px}}@media(max-width:759px){#guide{left:8px;right:8px;top:106px;width:auto}}
